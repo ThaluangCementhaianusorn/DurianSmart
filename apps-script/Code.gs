@@ -7,7 +7,7 @@
  *  2) เลือกฟังก์ชัน setup แล้วกด "เรียกใช้" (อนุญาตสิทธิ์)
  *  3) ตั้งค่าโปรเจกต์ > Script Properties:
  *       GEMINI_API_KEYS = คีย์1,คีย์2,คีย์3  (คีย์จาก https://aistudio.google.com/apikey ใส่ได้หลายคีย์ สลับให้อัตโนมัติ)
- *       GEMINI_MODEL    = gemini-2.5-flash (ไม่บังคับ)
+ *       GEMINI_MODEL    = gemini-3.5-flash (ไม่บังคับ)
  *  4) การทำให้ใช้งานได้ > การทำให้ใช้งานได้รายการใหม่ > เว็บแอป
  *       ดำเนินการในฐานะ: ฉัน | ผู้มีสิทธิ์เข้าถึง: ทุกคน
  *  5) คัดลอก URL (ลงท้าย /exec) ไปใส่ในหน้า "ตั้งค่า" ของเว็บแอป หรือในไฟล์ js/config.js
@@ -299,7 +299,7 @@ function savePhoto(record, imageBase64) {
  * ใส่คีย์ใน Script Properties ได้ 2 แบบ (ใช้ร่วมกันได้):
  *   GEMINI_API_KEYS = คีย์1,คีย์2,คีย์3        (คั่นด้วย , หรือขึ้นบรรทัดใหม่)
  *   GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3, ...  (สูงสุด 20)
- * GEMINI_MODEL = gemini-2.5-flash (ไม่บังคับ) · GEMINI_FALLBACK_MODELS = gemini-2.5-flash-lite (ไม่บังคับ คั่นด้วย ,)
+ * GEMINI_MODEL = gemini-3.5-flash (ไม่บังคับ) · GEMINI_FALLBACK_MODELS = gemini-3.5-flash-lite (ไม่บังคับ คั่นด้วย ,)
  * ถ้าคีย์ไหนโควตาหมด/ใช้ไม่ได้ ระบบพักคีย์นั้นชั่วคราวแล้วลองคีย์ถัดไปให้อัตโนมัติ และสลับคีย์เริ่มต้นทุกครั้งเพื่อกระจายโควตา
  */
 function aiKeys() {
@@ -313,8 +313,8 @@ function aiKeys() {
 }
 function aiModels() {
   const props = PropertiesService.getScriptProperties();
-  const main = String(props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash').trim();
-  const fb = String(props.getProperty('GEMINI_FALLBACK_MODELS') || 'gemini-2.5-flash-lite').split(/[\s,;]+/).filter(String);
+  const main = String(props.getProperty('GEMINI_MODEL') || 'gemini-3.5-flash').trim();
+  const fb = String(props.getProperty('GEMINI_FALLBACK_MODELS') || 'gemini-3.5-flash-lite').split(/[\s,;]+/).filter(String);
   return [main].concat(fb.filter(function (m) { return m !== main; }));
 }
 function keyFp(key) {
