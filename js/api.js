@@ -199,7 +199,22 @@ const DS = {
       this._applyServer(action, payload, res);
       this.setNet('online');
       return res;
-    } catch (e) {
+    } catch (e0) {
+      let e = e0;
+      // ยังไม่มี/รหัสผิด → ถามรหัสสวนครั้งเดียว แล้วจำไว้ในเครื่องนี้
+      if (e.server && /UNAUTHORIZED/.test(e.message) && window.askToken) {
+        const t = await askToken();
+        if (t) {
+          this.saveConfig({ token: t });
+          try {
+            const res = await this.apiPost(action, payload);
+            this._applyServer(action, payload, res);
+            this.setNet('online');
+            toast('รหัสถูกต้อง บันทึกเรียบร้อย');
+            return res;
+          } catch (e2) { e = e2; }
+        }
+      }
       if (e.server) {
         this.setNet('error');
         toast(e.message, 'err', 6000);

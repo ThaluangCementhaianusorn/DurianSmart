@@ -6,7 +6,7 @@
  * - ไม่ต้องใส่รหัสผ่าน (APP_TOKEN) ในไฟล์นี้ ให้กรอกในหน้า "ตั้งค่า" ของแต่ละเครื่อง
  */
 window.DS_CONFIG = {
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyxxXXRn-PrGREeu3BPZAAMA_2UtZwY7ts0fUZrX0_nRdYKSjvg4N8xOmTNz9WiUKbb/exec',
   POLL_SECONDS: 15,
   GARDEN_NAME: 'สวนทุเรียนบ้านนาริมคลอง',
   GARDEN_ADDRESS: '129 หมู่ 11'

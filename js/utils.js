@@ -127,6 +127,25 @@ function confirmBox(message, okText = 'ยืนยัน', danger = true) {
   });
 }
 
+/* ---- ถามรหัสสวน (ครั้งแรกที่บันทึกในเครื่องใหม่) ---- */
+let _askTokenP = null;
+function askToken() {
+  if (_askTokenP) return _askTokenP;
+  _askTokenP = new Promise((resolve) => {
+    let done = false;
+    const m = openModal(`<div class="confirm"><div class="confirm-icon">${icon('key-round')}</div>
+      <h3>กรอกรหัสสวน เพื่อบันทึกข้อมูล</h3>
+      <p class="muted mb">กรอกครั้งเดียว เครื่องนี้จะจำไว้ให้</p>
+      <form id="tok-form"><input class="input input-xl" type="password" id="tok-in" autocomplete="current-password" placeholder="รหัสสวน" style="text-align:center">
+      <div class="btn-row mt"><button type="button" class="btn btn-ghost btn-lg" data-no>ยกเลิก</button><button class="btn btn-primary btn-lg">${icon('check')} ตกลง</button></div></form></div>`,
+      { onClose: () => { if (!done) resolve(''); _askTokenP = null; } });
+    setTimeout(() => $('#tok-in', m.el)?.focus(), 300);
+    $('[data-no]', m.el).onclick = () => { done = true; resolve(''); m.close(); };
+    $('#tok-form', m.el).onsubmit = (e) => { e.preventDefault(); done = true; resolve($('#tok-in', m.el).value.trim()); m.close(); };
+  });
+  return _askTokenP;
+}
+
 /* ---- Lazy script loader ---- */
 const _scripts = {};
 function loadScript(src) {
