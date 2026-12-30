@@ -42,6 +42,7 @@ function doGet(e) {
     ensureSetup();
     switch (p.action) {
       case 'version': return json({ ok: true, version: getVersion() });
+      case 'diag': return json(diagInfo());
       case 'all': return json(Object.assign({ ok: true, version: getVersion() }, readAllData()));
       case 'ping':
       default: return json({ ok: true, app: 'DurianSmart', version: getVersion(), time: new Date().toISOString() });
@@ -84,6 +85,22 @@ function doPost(e) {
   } catch (err) {
     return json({ ok: false, error: String(err && err.message || err) });
   }
+}
+
+/* ตรวจการตั้งค่า (ไม่เปิดเผยค่าคีย์) */
+function diagInfo() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const key = props.GEMINI_API_KEY || '';
+  const fp = key ? Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, key)
+    .slice(0, 4).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('') : '';
+  return {
+    ok: true,
+    propertyNames: Object.keys(props).map(function (k) { return JSON.stringify(k); }),
+    geminiKeyLength: key.length,
+    geminiKeyFingerprint: fp,
+    geminiKeyHasSpaces: /\s/.test(key),
+    model: props.GEMINI_MODEL || 'gemini-2.5-flash'
+  };
 }
 
 function json(obj) {
@@ -272,7 +289,7 @@ function savePhoto(record, imageBase64) {
 /* ====================== AI (Gemini) ====================== */
 function analyzeImage(body) {
   const props = PropertiesService.getScriptProperties();
-  const key = props.getProperty('GEMINI_API_KEY');
+  const key = String(props.getProperty('GEMINI_API_KEY') || '').trim();
   if (!key) throw new Error('NO_AI_KEY: ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Script Properties');
   const model = props.getProperty('GEMINI_MODEL') || 'gemini-2.5-flash';
   const image = String(body.image || '').replace(/^data:image\/\w+;base64,/, '');
