@@ -111,6 +111,7 @@ async function analyzeFlow(view, tree, canvas, prev) {
   } catch (e) {
     aiErr = e.message === 'NO_REMOTE' ? 'โหมดตัวอย่าง: ใช้การวิเคราะห์สีใบในเครื่อง (เชื่อม Google Sheet + Gemini เพื่อใช้ AI เต็มรูปแบบ)'
       : String(e.message).startsWith('NO_AI_KEY') ? 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY — ใช้การวิเคราะห์ในเครื่องแทน'
+      : /free tier|billing/i.test(e.message) ? 'โปรเจกต์ของคีย์ Gemini ยังไม่เปิดใช้งาน (ต้องเปิดการเรียกเก็บเงิน หรือใช้คีย์จาก Gmail ส่วนตัว) — ใช้การวิเคราะห์ในเครื่องแทน'
       : /suspended|CONSUMER_SUSPENDED|API_KEY_INVALID|API key not valid|403|400/i.test(e.message) ? 'คีย์ Gemini AI ใช้ไม่ได้ (ถูกระงับหรือไม่ถูกต้อง) — ใช้การวิเคราะห์สีใบในเครื่องแทน · ผู้ดูแลต้องสร้างคีย์ใหม่'
       : e.message === 'TIMEOUT' ? 'AI ตอบช้าเกินไป — ใช้การวิเคราะห์ในเครื่องแทน'
       : 'AI ออนไลน์ไม่พร้อม — ใช้การวิเคราะห์ในเครื่องแทน';
