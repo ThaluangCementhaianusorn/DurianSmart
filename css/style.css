@@ -659,3 +659,66 @@ label.btn { cursor: pointer; }
   .tabs button { flex: 0 0 auto; padding: 0 14px; font-size: .95rem; }
   .rem .btn-lg { font-size: 1.05rem; }
 }
+
+/* ===== กล่องตัวเลข: ไอคอนบน ชื่อล่าง ทุกขนาดจอ ===== */
+.metric .l { flex-direction: column; gap: 2px; line-height: 1.2; }
+
+/* ===== ผลวิเคราะห์ละเอียด ===== */
+.dx-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.dx-verdict { font-size: 1.15rem; font-weight: 700; margin-top: 8px; line-height: 1.5; }
+.dx-issues { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dx-chip { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: .92rem; background: #fef3c7; color: #92400e; }
+.dx-chip.high { background: #fee2e2; color: #b91c1c; } .dx-chip.low { background: #e0f2fe; color: #075985; }
+.dx-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.dx-act { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: #f0fdf4; border-left: 6px solid var(--good); }
+.dx-act.bad { background: #fef2f2; border-left-color: var(--bad); } .dx-act.warn { background: #fffbeb; border-left-color: var(--warn); }
+.dx-act b { font-size: 1.05rem; } .dx-act div > div { color: var(--ink-2); margin-top: 2px; line-height: 1.55; }
+.dx-pri { flex: none; font-size: .8rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; color: #fff; background: var(--good); margin-top: 2px; }
+.dx-act.bad .dx-pri { background: var(--bad); } .dx-act.warn .dx-pri { background: var(--warn); }
+.dx-checks { display: flex; flex-direction: column; margin-top: 8px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.dx-row { display: grid; grid-template-columns: 14px 128px minmax(0, 1fr); gap: 10px; align-items: start; padding: 11px 14px; border-top: 1px solid var(--line); background: #fff; }
+.dx-row:first-child { border-top: 0; }
+.dx-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 7px; }
+.dx-k { font-weight: 700; color: var(--ink-2); }
+.dx-v { line-height: 1.5; }
+.leafbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin-top: 6px; background: #eef2ee; }
+.leafbar i { display: block; height: 100%; }
+@media (max-width: 600px) {
+  .dx-row { grid-template-columns: 14px minmax(0, 1fr); }
+  .dx-v { grid-column: 2; }
+}
+
+/* ===== กล้อง: ปุ่มสำรอง + หน้าช่วยเหลือเมื่อเปิดกล้องไม่ได้ ===== */
+.cam-alt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .cam-alt { grid-template-columns: 1fr; } }
+#cam-msg.cam-help-on { background: rgba(10, 30, 18, .86); overflow-y: auto; place-items: start center; padding: 16px; z-index: 5; }
+.cam-help { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 420px; width: 100%; margin: auto; color: #fff; }
+.cam-help > [data-lucide] { width: 44px; height: 44px; color: var(--gold); }
+.cam-help .ch-title { font-size: 1.25rem; font-family: var(--font-head); }
+.cam-help p { margin: 0; opacity: .9; }
+.cam-help .btn-ghost { background: #fff; }
+.ch-steps { width: 100%; background: rgba(255, 255, 255, .1); border-radius: 14px; padding: 10px 14px; text-align: left; }
+.ch-steps summary { cursor: pointer; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.ch-steps ol { padding-left: 20px; line-height: 1.6; } .ch-steps li { margin: 6px 0; }
+
+/* ===== จอคอมพิวเตอร์ ===== */
+.top-title { display: none; }
+@media (min-width: 1024px) {
+  .top-title { display: flex; flex-direction: column; flex: 1; min-width: 0; padding-left: 8px; color: #fff; }
+  .top-title b { font-family: var(--font-head); font-size: 1.35rem; color: var(--gold); line-height: 1.2; }
+  .top-title span { font-size: .85rem; opacity: .8; }
+  .topbar { padding: 12px 32px; }
+  .topbar .brand { display: none; }
+  .view { max-width: 1360px; margin: 0 auto; width: 100%; }
+  .tree-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: stretch; }
+  .tree-head .tree-photo { aspect-ratio: auto; min-height: 380px; height: 100%; }
+  .tree-head .kv dd { white-space: nowrap; }
+  .tree-head .card > .flex.between { flex-wrap: nowrap; gap: 20px; }
+  #log-body, #log-tabs { max-width: 1000px; }
+  .an-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .an-left { position: sticky; top: 96px; }
+  .dx-row { grid-template-columns: 14px 150px minmax(0, 1fr); }
+  .card { transition: box-shadow .2s; }
+  .tree-card:hover, .row-item:hover { box-shadow: 0 12px 28px rgba(20, 83, 45, .14); }
+}
+@media (min-width: 1500px) { .tree-grid { grid-template-columns: repeat(5, 1fr); } }

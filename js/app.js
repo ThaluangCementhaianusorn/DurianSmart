@@ -1,3 +1,7 @@
+/* เปิดจาก LINE (เบราว์เซอร์ในแอปมักปิดกล้อง) → เปิดใน Chrome/Safari อัตโนมัติ */
+if (/\bLine\//i.test(navigator.userAgent) &&!/openExternalBrowser=1/.test(location.search)) {
+  location.replace(location.href.split("#")[0] + (location.search ? "&" : "?") + "openExternalBrowser=1" + location.hash);
+}
 /* ===== DurianSmart – App shell & router ===== */
 const NAV = [
   { href: '#/', icon: 'house', label: 'หน้าหลัก', match: /^\/?$/ },
@@ -97,6 +101,7 @@ const App = {
     if (!found) view.innerHTML = emptyHTML('map-pin-off', 'ไม่พบหน้านี้') + `<div style="text-align:center"><a class="btn btn-primary" href="#/">กลับหน้าหลัก</a></div>`;
     $$('[data-nav]').forEach((a) => { const n = NAV.find((x) => x.href === a.dataset.nav); a.classList.toggle('active', n.match.test(path)); });
     $('#garden-name').textContent = DS.cfg.gardenName || 'DurianSmart';
+    const tt = $('#top-title'); if (tt) { const nv = NAV.find((n) => n.match.test(location.hash.slice(1) || '/')); tt.innerHTML = `<b>${esc(nv ? nv.label : '')}</b><span>${esc(DS.cfg.gardenName || '')} · ${fmtDate(todayStr(), true)}</span>`; }
     refreshIcons();
     if (soft) window.scrollTo(0, keepScroll); else window.scrollTo(0, 0);
   },
