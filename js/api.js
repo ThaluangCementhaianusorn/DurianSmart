@@ -21,6 +21,8 @@ const DS = {
       apiUrl: def.API_URL || '', token: '', pollSec: def.POLL_SECONDS || 15,
       gardenName: def.GARDEN_NAME || 'สวนทุเรียน', gardenAddress: def.GARDEN_ADDRESS || '', notify: false
     }, saved);
+    // เครื่องที่เคยเปิดก่อนเชื่อม Sheet: ใช้ URL กลางอัตโนมัติ (ยกเว้นผู้ใช้ตั้งเองในหน้าตั้งค่า)
+    if (!this.cfg.apiUrl && def.API_URL && !saved.apiExplicit) this.cfg.apiUrl = def.API_URL;
     this.mode = this.cfg.apiUrl ? 'live' : 'demo';
   },
   saveConfig(patch) {

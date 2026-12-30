@@ -833,6 +833,7 @@ function pageSettings(view) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
     f.apiUrl = f.apiUrl.trim(); f.pollSec = Math.max(5, +f.pollSec || 15);
+    f.apiExplicit = f.apiUrl !== ((window.DS_CONFIG || {}).API_URL || '');
     DS.saveConfig(f);
     toast(DS.mode === 'live' ? 'กำลังเชื่อมต่อ Google Sheet...' : 'บันทึกแล้ว (โหมดตัวอย่าง)', 'info');
     await DS.reinit();
