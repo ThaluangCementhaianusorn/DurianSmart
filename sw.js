@@ -1,5 +1,5 @@
 /* DurianSmart service worker – ใช้งานแบบออฟไลน์ในสวน */
-const CACHE = 'duriansmart-v13';
+const CACHE = 'duriansmart-v14';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/config.js', './js/utils.js', './js/demo.js', './js/api.js', './js/weather.js', './js/pages.js', './js/vision.js', './js/diseases.js', './js/camera.js', './js/reports.js', './js/expenses.js', './js/app.js',

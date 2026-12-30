@@ -66,24 +66,113 @@ function bindDeleteActivity(root, after) {
     if (await confirmBox('ลบรายการกิจกรรมนี้?', 'ลบ')) { await DS.remove('Activities', b.dataset.delAct).catch(() => { }); toast('ลบแล้ว'); after && after(); }
   });
 }
-function mapHTML(trees, size = 64) {
-  const placed = trees.filter((t) => num(t.row) && num(t.col));
-  const rows = Math.max(1, ...placed.map((t) => +t.row));
-  const cols = Math.max(1, ...placed.map((t) => +t.col));
-  const cell = {};
-  placed.forEach((t) => cell[t.row + '_' + t.col] = t);
-  const unplaced = trees.filter((t) => !(num(t.row) && num(t.col)));
-  let h = `<div class="map-wrap"><div class="garden-map" style="grid-template-columns:repeat(${cols},minmax(36px,${size}px))">`;
-  for (let r = 1; r <= rows; r++) for (let c = 1; c <= cols; c++) {
-    const t = cell[r + '_' + c];
-    if (!t) { h += `<div class="map-empty"></div>`; continue; }
-    const st = Calc.statusOfTree(t.id); const p = Calc.latest(t.id);
-    h += `<a class="map-dot ${st}" href="#/tree/${encodeURIComponent(t.id)}" style="background:${STATUS[st].color}" title="${esc(t.id)} · ${STATUS[st].label}${p ? ' · ' + fmtNum(p.healthScore) + ' คะแนน' : ''}">${esc(String(t.id).replace('T-', ''))}</a>`;
+/* ===== แผนผังสวน =====
+ * จัดต้นเป็นแถวตาม "แถว" ในทะเบียน · ในแถวเรียงตาม "ลำดับ" แล้วตามรหัสต้น
+ * ถ้าเลขลำดับในแถวต่อเนื่องดี จะคงช่องว่าง (ต้นตาย/ยังไม่ปลูก) ไว้ · ถ้าเลขกระจัดกระจาย/ซ้ำ จะเรียงชิดกันให้อัตโนมัติ */
+const idNum = (id) => parseInt(String(id).replace(/\D/g, '')) || 0;
+const byId = (a, b) => idNum(a.id) - idNum(b.id) || String(a.id).localeCompare(String(b.id));
+const Garden = {
+  rows(trees) {
+    const groups = {};
+    trees.filter((t) => num(t.row) > 0).forEach((t) => (groups[+t.row] = groups[+t.row] || []).push(t));
+    return Object.keys(groups).map(Number).sort((a, b) => a - b).map((r) => {
+      const ts = groups[r].sort((a, b) => (num(a.col) ?? 1e9) - (num(b.col) ?? 1e9) || byId(a, b));
+      const cols = ts.map((t) => num(t.col)).filter((c) => c !== null);
+      const uniq = new Set(cols).size === cols.length && cols.length === ts.length;
+      const min = Math.min(...cols), span = Math.max(...cols) - min + 1;
+      let slots;
+      if (uniq && span <= ts.length + 3) { slots = Array(span).fill(null); ts.forEach((t) => slots[+t.col - min] = t); }
+      else slots = ts; // เลขลำดับไม่ต่อเนื่อง/ซ้ำ → เรียงชิดกัน
+      return { row: r, slots, messy: !uniq || span > ts.length + 3 || min !== 1 };
+    });
+  },
+  /* จำนวนต้นต่อแถวที่พบบ่อยที่สุด (ใช้เป็นค่าเริ่มต้นตอนเพิ่มต้น/จัดผังใหม่) */
+  perRow() {
+    const saved = num(localStorage.getItem('ds_per_row'));
+    if (saved) return saved;
+    const c = {}; this.rows(Calc.trees()).forEach((r) => { const n = r.slots.filter(Boolean).length; c[n] = (c[n] || 0) + 1; });
+    const best = Object.entries(c).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    return best ? +best[0] : 7;
+  },
+  /* ตำแหน่งถัดไปสำหรับต้นใหม่ */
+  nextSpot() {
+    const rows = this.rows(Calc.trees()), per = this.perRow();
+    const last = rows[rows.length - 1];
+    if (!last) return { row: 1, col: 1 };
+    const n = last.slots.length;
+    return n < per ? { row: last.row, col: n + 1 } : { row: last.row + 1, col: 1 };
   }
-  h += `</div></div>`;
-  if (unplaced.length) h += `<p class="muted mt">ยังไม่กำหนดตำแหน่ง: ${unplaced.map((t) => `<a href="#/tree/${esc(t.id)}">${esc(t.id)}</a>`).join(', ')}</p>`;
-  h += `<div class="legend">${['good', 'warn', 'bad', 'none'].map((k) => `<span><i class="sw" style="background:${STATUS[k].color}"></i>${STATUS[k].label}</span>`).join('')}</div>`;
-  return h;
+};
+
+function mapHTML(trees, opts = {}) {
+  const rows = Garden.rows(trees);
+  const unplaced = trees.filter((t) => !(num(t.row) > 0)).sort(byId);
+  const c = { good: 0, warn: 0, bad: 0, none: 0 };
+  const token = (t) => {
+    if (!t) return `<div class="gm-tree empty" title="ว่าง"><span class="gm-crown"></span></div>`;
+    const st = Calc.statusOfTree(t.id), p = Calc.latest(t.id); c[st]++;
+    const sc = p && num(p.healthScore) !== null ? fmtNum(p.healthScore) : '–';
+    return `<a class="gm-tree ${st}" href="#/tree/${encodeURIComponent(t.id)}" style="--s:${STATUS[st].color}" title="${esc(t.id)} · ${esc(t.name || '')} · ${STATUS[st].label}${p ? ' · ' + sc + ' คะแนน' : ''}">
+      <span class="gm-crown"><b>${esc(String(t.id).replace(/^T-?/i, ''))}</b></span><small>${sc}</small></a>`;
+  };
+  let h = `<div class="gm">`;
+  if (!rows.length && !unplaced.length) return `<p class="muted">ยังไม่มีต้นในทะเบียน</p>`;
+  h += `<div class="map-wrap"><div class="gm-field">${rows.map((r) => `<div class="gm-row">
+      <span class="gm-label">แถว<b>${r.row}</b></span>
+      <div class="gm-trees">${r.slots.map(token).join('')}</div>
+      <span class="gm-count">${r.slots.filter(Boolean).length} ต้น</span></div>`).join('')}
+    ${unplaced.length ? `<div class="gm-row unplaced"><span class="gm-label">ยังไม่<b>วาง</b></span><div class="gm-trees">${unplaced.map(token).join('')}</div><span class="gm-count">${unplaced.length} ต้น</span></div>` : ''}
+  </div></div>`;
+  h += `<div class="legend">${['good', 'warn', 'bad', 'none'].map((k) => `<span><i class="sw" style="background:${STATUS[k].color}"></i>${STATUS[k].label} <b>${c[k]}</b></span>`).join('')}</div>`;
+  if (opts.tools !== false) h += `<div class="flex between wrap mt"><small class="muted">ตัวเลขใต้ต้น = คะแนนสุขภาพล่าสุด</small><button type="button" class="btn btn-sm btn-soft" onclick="arrangeGarden()">${icon('layout-grid')} จัดเรียงผังใหม่</button></div>`;
+  return h + `</div>`;
+}
+
+/* จัดเรียงตำแหน่งต้นใหม่ (บันทึกแถว/ลำดับ ลงทะเบียน) */
+function arrangeGarden() {
+  const trees = Calc.trees().sort(byId);
+  const rows0 = Garden.rows(trees);
+  let mode = 'keep', per = Garden.perRow();
+  const plan = () => {
+    const out = {};
+    if (mode === 'keep') {
+      rows0.forEach((r, i) => r.slots.filter(Boolean).forEach((t, j) => out[t.id] = { row: i + 1, col: j + 1 }));
+      let r = rows0.length, j = per;
+      trees.filter((t) => !out[t.id]).forEach((t) => { if (j >= per) { r++; j = 0; } out[t.id] = { row: r, col: ++j }; });
+    } else trees.forEach((t, i) => out[t.id] = { row: Math.floor(i / per) + 1, col: (i % per) + 1 });
+    return out;
+  };
+  const m = openModal(`<h2>${icon('layout-grid')} จัดเรียงผังสวนใหม่</h2>
+    <div class="seg mb" id="ar-mode"><button type="button" data-m="keep">คงแถวเดิม<br><small>เรียงเลขในแถวใหม่</small></button><button type="button" data-m="seq">เรียงตามรหัสต้น<br><small>กำหนดจำนวนต่อแถว</small></button></div>
+    <div class="field" id="ar-per-f"><label>จำนวนต้นต่อแถว</label><div class="stepper"><button type="button" data-ps="-1">−</button><input id="ar-per" type="number" min="1" max="40" value="${per}"><button type="button" data-ps="1">+</button></div></div>
+    <b>ตัวอย่างผังใหม่</b><div id="ar-prev" class="mt"></div>
+    <div class="alert mt">${icon('info')}<div>ระบบจะบันทึก "แถว" และ "ลำดับในแถว" ของทุกต้นลงทะเบียน (ข้อมูลอื่นไม่เปลี่ยน) แก้ทีละต้นภายหลังได้ที่หน้าต้นไม้ › แก้ไข</div></div>
+    <div class="btn-row mt"><button type="button" class="btn btn-ghost btn-lg" data-close>ยกเลิก</button><button type="button" class="btn btn-primary btn-lg" id="ar-save">${icon('save')} บันทึกผังนี้</button></div>`, { wide: true });
+  const render = () => {
+    $$('#ar-mode button', m.el).forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+    $('#ar-per-f', m.el).hidden = mode === 'keep';
+    const p = plan();
+    const preview = trees.map((t) => Object.assign({}, t, p[t.id]));
+    $('#ar-prev', m.el).innerHTML = mapHTML(preview, { tools: false });
+    $$('#ar-prev a', m.el).forEach((a) => a.removeAttribute('href'));
+    refreshIcons();
+  };
+  $$('#ar-mode button', m.el).forEach((b) => b.onclick = () => { mode = b.dataset.m; render(); });
+  const inp = $('#ar-per', m.el);
+  inp.oninput = () => { per = clamp(num(inp.value) || 1, 1, 40); render(); };
+  $$('[data-ps]', m.el).forEach((b) => b.onclick = () => { inp.value = clamp((num(inp.value) || per) + +b.dataset.ps, 1, 40); inp.oninput(); });
+  $('[data-close]', m.el).onclick = () => m.close();
+  $('#ar-save', m.el).onclick = async () => {
+    const p = plan();
+    const items = trees.filter((t) => +t.row !== p[t.id].row || +t.col !== p[t.id].col).map((t) => ({ sheet: 'Trees', record: Object.assign({}, t, p[t.id]) }));
+    m.close();
+    if (!items.length) return toast('ผังเรียบร้อยอยู่แล้ว');
+    if (mode === 'seq') localStorage.setItem('ds_per_row', per);
+    await DS.upsertMany(items).catch(() => { });
+    toast(`จัดผังใหม่แล้ว (${items.length} ต้น)`);
+    App.render();
+  };
+  render();
 }
 
 /* ====================== DASHBOARD ====================== */
@@ -284,7 +373,7 @@ function treeForm(tree) {
   const isNew = !tree;
   const trees = Calc.trees();
   const nextNo = trees.reduce((m, t) => Math.max(m, parseInt(String(t.id).replace(/\D/g, '')) || 0), 0) + 1;
-  const t = tree || { id: 'T-' + String(nextNo).padStart(2, '0'), name: 'ต้นที่ ' + nextNo, variety: 'หมอนทอง', plantDate: todayStr(), price: '', row: Math.floor((nextNo - 1) / 7) + 1, col: ((nextNo - 1) % 7) + 1, note: '' };
+  const t = tree || { id: 'T-' + String(nextNo).padStart(2, '0'), name: 'ต้นที่ ' + nextNo, variety: 'หมอนทอง', plantDate: todayStr(), price: '', row: Garden.nextSpot().row, col: Garden.nextSpot().col, note: '' };
   const m = openModal(`<h2>${isNew ? 'เพิ่มต้นทุเรียนใหม่' : 'แก้ไขข้อมูล ' + esc(t.id)}</h2>
   <form id="tree-form">
     <div class="grid g2">
