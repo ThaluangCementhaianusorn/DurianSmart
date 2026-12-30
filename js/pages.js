@@ -716,7 +716,7 @@ function pageReminders(view) {
       <div class="calc-box">${icon('calculator')} ต้องใช้ <b>${fmtNum(r.totalNeed, 2)} ${esc(r.unit)}</b> <span class="muted">${esc(r.product)} · ${r.nTrees} ต้น × ${fmtNum(r.amountPerTree, 2)} ${esc(r.unit)}</span></div>
       ${r.note ? `<div class="muted">📝 ${esc(r.note)}</div>` : ''}
       <div class="muted">ทำล่าสุด: ${fmtDate(r.lastDone)}</div>
-      <button class="btn btn-primary btn-lg" data-done="${esc(r.id)}">${icon('check')} ทำแล้ว (บันทึกกิจกรรม)</button>
+      <button class="btn btn-primary btn-lg" data-done="${esc(r.id)}">${icon('check')} ทำแล้ว · บันทึก</button>
     </div>`;
   }).join('') : `<div class="card">${emptyHTML('bell', 'ยังไม่มีรอบแจ้งเตือน', 'กด "เพิ่มรอบแจ้งเตือน" เพื่อเริ่ม')}</div>`}</div>
   ${inactive.length ? `<div class="section-title"><h2>ปิดใช้งาน</h2></div><div class="list">${inactive.map((r) => `<div class="row-item"><div class="body"><b>${esc(r.title)}</b><small>ทุก ${esc(r.intervalDays)} วัน</small></div><button class="btn btn-sm btn-ghost" data-edit="${esc(r.id)}">${icon('pencil')} แก้ไข</button></div>`).join('')}</div>` : ''}`;

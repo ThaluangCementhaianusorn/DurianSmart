@@ -31,7 +31,7 @@ const App = {
     return `<div class="install-card mt fade-in"><img src="assets/icon-192.png" alt="">
       <div class="grow"><b>ติดตั้งแอปลงมือถือ</b><div>เปิดใช้ได้จากหน้าจอโทรศัพท์ เหมือนแอปทั่วไป</div></div>
       <button class="btn btn-gold btn-lg" onclick="App.install()">${icon('download')} ติดตั้ง</button>
-      <button class="icon-btn" style="background:transparent;color:inherit" title="ซ่อน" onclick="localStorage.setItem('ds_install_hide','${todayStr()}');this.parentElement.remove()">${icon('x')}</button></div>`;
+      <button class="icon-btn install-x" style="background:transparent;color:inherit" title="ซ่อน" onclick="localStorage.setItem('ds_install_hide','${todayStr()}');this.parentElement.remove()">${icon('x')}</button></div>`;
   },
   async install() {
     if (this.installEvt) {
@@ -171,3 +171,23 @@ document.addEventListener('DOMContentLoaded', () => {
     navigator.serviceWorker.register('sw.js').catch(() => { });
   }
 });
+
+/* ใส่ชื่อหัวคอลัมน์ให้ทุกช่องตาราง (data-label) → บนมือถือแสดงเป็นการ์ด "หัวข้อ : ค่า" */
+(function () {
+  const label = () => {
+    document.querySelectorAll('table.tbl').forEach((t) => {
+      const hs = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      t.querySelectorAll('tbody tr, tfoot tr').forEach((tr) => {
+        let i = 0;
+        [...tr.children].forEach((td) => {
+          const span = +(td.getAttribute('colspan') || 1);
+          if (!td.hasAttribute('data-label')) td.setAttribute('data-label', span > 1 ? '' : (hs[i] || ''));
+          i += span;
+        });
+      });
+    });
+  };
+  let raf = 0;
+  new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; label(); }); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+})();

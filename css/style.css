@@ -555,3 +555,107 @@ label.btn { cursor: pointer; }
 .mk-num span { display: block; color: var(--muted); font-size: .9rem; }
 .mk-num b { font-size: 1.7rem; color: var(--green-800); }
 .mk-num small { color: var(--muted); margin-left: 4px; }
+
+/* =====================================================================
+   มือถือ (≤ 600px) – ปรับทุกหน้าให้อ่านง่าย ไม่ล้น ไม่บีบ
+   ===================================================================== */
+@media (max-width: 600px) {
+  /* แถบบน: เหลือแค่จุดสถานะ ไม่ทับชื่อแอป */
+  .sync-pill { padding: 10px; max-width: none; }
+  .sync-pill span:last-child { display: none; }
+  .topbar { gap: 6px; }
+  .brand-text small { font-size: .7rem; }
+
+  /* หัวหน้า / ปุ่ม */
+  h1, .page-head h1 { font-size: 1.55rem; }
+  .page-head { gap: 12px; }
+  .page-head > .btn-row, .page-head > .btn { width: 100%; }
+  .page-head > .btn-row .btn { flex: 1 1 0; }
+  .hero h1 { font-size: 1.45rem; }
+  .hero .hero-row .btn { flex: 1 1 100%; }
+  .card { padding: 16px; }
+
+  /* ชิปตัวกรอง: เล็กลง วางได้หลายอันต่อแถว */
+  .chip { padding: 8px 12px; font-size: .92rem; gap: 6px; }
+  .chips { gap: 8px; }
+
+  /* หน้ารายต้น: คะแนนอยู่บน ข้อมูลเป็นตารางเต็มความกว้าง */
+  .tree-head .card > .flex.between { flex-direction: column; align-items: stretch; gap: 14px; }
+  .tree-head .card > .flex.between > .gauge { align-self: center; }
+  .tree-head .kv { margin-left: 0 !important; width: 100%; }
+  .kv { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 0; font-size: 1rem; }
+  .kv dt, .kv dd { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .kv dd { text-align: right; overflow-wrap: break-word; word-break: normal; }
+  .kv dt:last-of-type, .kv dd:last-of-type { border-bottom: 0; }
+
+  /* กล่องตัวเลข: หัวข้อซ้อนไอคอน ไม่ตัดคำแปลกๆ */
+  .metric { padding: 12px 6px; }
+  .metric .l { flex-direction: column; gap: 2px; font-size: .85rem; line-height: 1.2; }
+  .metric .l [data-lucide] { width: 18px; height: 18px; }
+  .metric .v small { display: block; font-size: .78rem; }
+
+  /* การ์ดต้นไม้ */
+  .tree-grid { gap: 10px; }
+  .tree-card .info { padding: 10px 12px 12px; }
+  .tree-card .info > .flex { flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+  .tree-card .tid { font-size: 1.3rem; white-space: nowrap; }
+  .tree-card .score { font-size: .95rem; white-space: nowrap; }
+  .tree-card .meta { font-size: .85rem; }
+  .tree-card .thumb .badge { top: 6px; left: 6px; font-size: .78rem; padding: 3px 8px; }
+  .tree-card .ph { padding-top: 22px; font-size: .78rem; }
+  .tree-card .ph [data-lucide] { width: 30px; height: 30px; }
+
+  /* ขั้นตอนบันทึก: เลขอยู่บน ชื่ออยู่ล่าง */
+  .wiz-step { flex-direction: column; gap: 2px; min-height: 66px; font-size: .9rem; white-space: nowrap; padding: 6px 4px; }
+  .wiz-step span { width: 28px; height: 28px; }
+
+  /* รอบแจ้งเตือน */
+  .rem { padding: 14px; border-left-width: 6px; }
+  .rem h3 { font-size: 1.12rem; }
+  .rem .flex.between { flex-wrap: wrap; gap: 4px 10px; }
+  .rem .when { font-size: 1.1rem; }
+  .calc-box { font-size: .98rem; }
+  .calc-box b { font-size: 1.2rem; }
+  .alert > .btn { flex: none; }
+
+  /* ช่องค้นหา + ปุ่ม: ซ้อนกัน */
+  .input-group { flex-wrap: wrap; }
+  .input-group .input { flex: 1 1 100%; }
+  .input-group > .btn { flex: 1 1 100%; }
+
+  /* รายการแถว: ข้อความยาวขึ้นบรรทัดใหม่ได้ */
+  .row-item { padding: 12px; gap: 10px; align-items: flex-start; }
+  .row-item .ic { width: 44px; height: 44px; }
+  .row-item .end { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+  /* ตาราง → การ์ด (หัวข้อซ้าย ค่าขวา) อ่านง่ายบนมือถือ */
+  .table-wrap { border: 0; overflow: visible; border-radius: 0; }
+  table.tbl { background: transparent; font-size: 1rem; }
+  table.tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl thead { display: none; }
+  .tbl tr { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 6px 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
+  .tbl tr:nth-child(even) td { background: transparent; }
+  .tbl td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px dashed var(--line); white-space: normal; text-align: right; }
+  .tbl td:first-child { border-top: 0; font-weight: 700; font-size: 1.08rem; }
+  .tbl td::before { content: attr(data-label); color: var(--muted); font-weight: 600; text-align: left; flex: none; max-width: 48%; }
+  .tbl td[data-label=""]::before { content: none; }
+  .tbl td[data-label=""] { justify-content: flex-start; }
+
+  /* กราฟ: สูงพอดีจอ */
+  .chart-box { height: 240px; }
+}
+@media (max-width: 380px) {
+  .tree-card .tid { font-size: 1.15rem; }
+  .wiz-step { font-size: .82rem; }
+  .metric .v { font-size: 1.25rem; }
+}
+.install-card { position: relative; }
+@media (max-width: 600px) {
+  .install-card { padding-right: 52px; }
+  .install-card .install-x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; }
+  /* แท็บ: เลื่อนซ้าย-ขวาได้ ปุ่มไม่ยืด */
+  .tabs { scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: 0 0 auto; padding: 0 14px; font-size: .95rem; }
+  .rem .btn-lg { font-size: 1.05rem; }
+}
