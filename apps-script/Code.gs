@@ -16,7 +16,7 @@
 const SHEETS = {
   Trees: ['id', 'name', 'variety', 'plantDate', 'price', 'row', 'col', 'note', 'createdAt', 'updatedAt'],
   Activities: ['id', 'date', 'scope', 'treeIds', 'type', 'product', 'amountPerTree', 'unit', 'totalAmount', 'cost', 'note', 'photoId', 'photoUrl', 'createdAt', 'updatedAt'],
-  Photos: ['id', 'treeId', 'date', 'fileId', 'url', 'height', 'canopy', 'greenness', 'healthScore', 'status', 'issues', 'summary', 'advice', 'source', 'note', 'createdAt', 'updatedAt'],
+  Photos: ['id', 'treeId', 'date', 'fileId', 'url', 'height', 'canopy', 'greenness', 'healthScore', 'status', 'issues', 'summary', 'advice', 'source', 'metrics', 'note', 'createdAt', 'updatedAt'],
   Reminders: ['id', 'title', 'type', 'product', 'intervalDays', 'lastDone', 'amountPerTree', 'unit', 'scope', 'treeIds', 'active', 'note', 'createdAt', 'updatedAt']
 };
 const TEXT_COLS = ['id', 'photoId', 'date', 'plantDate', 'lastDone', 'treeIds', 'treeId', 'fileId', 'createdAt', 'updatedAt'];
@@ -43,6 +43,7 @@ function doGet(e) {
     switch (p.action) {
       case 'version': return json({ ok: true, version: getVersion() });
       case 'diag': return json(diagInfo());
+      case 'image': return json(photoImage(p.id));
       case 'all': return json(Object.assign({ ok: true, version: getVersion() }, readAllData()));
       case 'ping':
       default: return json({ ok: true, app: 'DurianSmart', version: getVersion(), time: new Date().toISOString() });
@@ -363,4 +364,13 @@ function setup() {
   getRootFolder();
   bumpVersion();
   Logger.log('ติดตั้งเรียบร้อย ✅  ต่อไป: Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone)');
+}
+
+/* ส่งรูปของต้นไม้กลับเป็น base64 (เฉพาะไฟล์ที่อยู่ในชีต Photos) – ใช้เทียบภาพในเครื่อง */
+function photoImage(fileId) {
+  if (!fileId) throw new Error('ไม่มีรหัสรูป');
+  const ok = readSheet('Photos').some(function (p) { return String(p.fileId) === String(fileId); });
+  if (!ok) throw new Error('ไม่พบรูปนี้ในระบบ');
+  const blob = DriveApp.getFileById(fileId).getBlob();
+  return { ok: true, mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
 }

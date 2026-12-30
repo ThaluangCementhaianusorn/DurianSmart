@@ -88,63 +88,72 @@ function cameraPickTree(view) {
 
 async function analyzeFlow(view, tree, canvas, prev) {
   const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-  const local = localAnalyze(canvas);
   view.innerHTML = `
-  <div class="page-head"><div><h1>ผลวิเคราะห์ ${esc(tree.id)}</h1><p>ตรวจสอบและแก้ไขค่าได้ก่อนบันทึก</p></div></div>
+  <div class="page-head"><div><h1>ผลวิเคราะห์ ${esc(tree.id)}</h1><p>ลากเส้นให้ตรงกับต้น แล้วกดบันทึก</p></div></div>
   <div class="grid g2">
-    <div><div class="cam-stage" style="aspect-ratio:auto;max-height:none"><img src="${dataUrl}" style="width:100%;display:block" alt=""><div class="scan-line" id="scanline"></div></div>
+    <div><div class="cam-stage mk-stage" id="mk-stage" style="aspect-ratio:auto;max-height:none"><img src="${dataUrl}" style="width:100%;display:block" alt="" draggable="false"><div class="scan-line" id="scanline"></div></div>
+      <div class="alert mt" id="mk-help" hidden>${icon('move')}<div><b>ลากเส้นให้ตรงกับต้นทุเรียน</b><div>เส้นเขียว = ยอดต้น · เส้นน้ำตาล = โคนต้น (พื้นดิน) · เส้นเหลือง = ขอบทรงพุ่มซ้าย/ขวา</div></div></div>
+      <div class="mk-live" id="mk-live"></div>
       <div class="btn-row mt"><a class="btn btn-ghost btn-lg" href="#/camera/${esc(tree.id)}">${icon('rotate-ccw')} ถ่ายใหม่</a></div></div>
-    <div class="card ai-result" id="ai-box"><div style="text-align:center;padding:30px 0"><div class="loader"></div><h3>AI กำลังวิเคราะห์ภาพ...</h3><p class="muted">ประเมินการเติบโต ความเขียวของใบ และตรวจหาโรค/แมลง</p></div></div>
+    <div class="card ai-result" id="ai-box"><div style="text-align:center;padding:30px 0"><div class="loader"></div><h3>กำลังวิเคราะห์ภาพ...</h3><p class="muted">วัดทรงต้น เทียบกับภาพครั้งก่อน ตรวจสีใบ</p></div></div>
   </div>`;
   refreshIcons();
 
+  const cl = Vision.classify(canvas);
+  const refP = Vision.reference(tree.id).catch(() => ({ ref: null, marks: null }));
   const context = {
     tree: { id: tree.id, variety: tree.variety, plantDate: tree.plantDate, age: treeAge(tree.plantDate) },
     previous: prev ? { date: prev.date, heightCm: prev.height, canopyCm: prev.canopy, healthScore: prev.healthScore, issues: Calc.issuesOf(prev) } : null,
-    activities: Calc.activitiesOf(tree.id).slice(0, 10).map((a) => ({ date: a.date, type: ACT_TYPES[a.type]?.label, product: a.product, amount: a.amountPerTree + ' ' + a.unit })),
-    localGreenness: local.greenness
+    activities: Calc.activitiesOf(tree.id).slice(0, 10).map((a) => ({ date: a.date, type: ACT_TYPES[a.type]?.label, product: a.product, amount: a.amountPerTree + ' ' + a.unit }))
   };
-  let ai = null, source = 'local', aiErr = '';
-  try {
-    ai = await DS.analyzeRemote(dataUrl, context);
-    source = 'ai';
-  } catch (e) {
-    aiErr = e.message === 'NO_REMOTE' ? 'โหมดตัวอย่าง: ใช้การวิเคราะห์สีใบในเครื่อง (เชื่อม Google Sheet + Gemini เพื่อใช้ AI เต็มรูปแบบ)'
-      : String(e.message).startsWith('NO_AI_KEY') ? 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY — ใช้การวิเคราะห์ในเครื่องแทน'
-      : /free tier|billing/i.test(e.message) ? 'โปรเจกต์ของคีย์ Gemini ยังไม่เปิดใช้งาน (ต้องเปิดการเรียกเก็บเงิน หรือใช้คีย์จาก Gmail ส่วนตัว) — ใช้การวิเคราะห์ในเครื่องแทน'
-      : /suspended|CONSUMER_SUSPENDED|API_KEY_INVALID|API key not valid|403|400/i.test(e.message) ? 'คีย์ Gemini AI ใช้ไม่ได้ (ถูกระงับหรือไม่ถูกต้อง) — ใช้การวิเคราะห์สีใบในเครื่องแทน · ผู้ดูแลต้องสร้างคีย์ใหม่'
-      : e.message === 'TIMEOUT' ? 'AI ตอบช้าเกินไป — ใช้การวิเคราะห์ในเครื่องแทน'
-      : 'AI ออนไลน์ไม่พร้อม — ใช้การวิเคราะห์ในเครื่องแทน';
+  // AI ออนไลน์ (ถ้ามีคีย์ที่ใช้ได้) – ถ้าเคยล้มเหลวเพราะคีย์ จะข้ามไป 12 ชม. ให้เร็วขึ้น
+  let ai = null, source = 'local';
+  const aiOff = +localStorage.getItem('ds_ai_off') || 0;
+  if (DS.mode === 'live' && Date.now() - aiOff > 12 * 3600e3) {
+    try {
+      ai = await DS.analyzeRemote(dataUrl, context);
+      source = 'ai';
+      localStorage.removeItem('ds_ai_off');
+    } catch (e) {
+      if (/NO_AI_KEY|free tier|billing|suspended|API key|403|400/i.test(e.message)) localStorage.setItem('ds_ai_off', Date.now());
+    }
   }
+  const refInfo = await refP;
   const $sl = $('#scanline'); if ($sl) $sl.remove();
   if (!$('#ai-box')) return; // ผู้ใช้เปลี่ยนหน้าไปแล้ว
 
+  const mk = Vision.autoMarks(cl, refInfo.marks);
+  let stats = Vision.colorStats(cl, mk);
+  let est = Vision.estimate(tree, mk, refInfo);
+  const rep = Vision.report(stats, est, refInfo);
   const r = ai ? {
-    height: num(ai.heightCm), canopy: num(ai.canopyCm), greenness: num(ai.greenness) ?? local.greenness,
-    healthScore: num(ai.healthScore), issues: Array.isArray(ai.issues) ? ai.issues : [],
+    height: num(ai.heightCm), canopy: num(ai.canopyCm), greenness: num(ai.greenness) ?? stats.greenness,
+    healthScore: num(ai.healthScore) ?? stats.healthScore, issues: Array.isArray(ai.issues) ? ai.issues : [],
     summary: ai.summary || '', advice: (ai.recommendations || []).join('\n'), isDurian: ai.isDurian !== false
   } : {
-    height: prev ? num(prev.height) : null, canopy: prev ? num(prev.canopy) : null, greenness: local.greenness,
-    healthScore: local.healthScore, issues: local.issues, summary: local.summary, advice: local.advice, isDurian: true
+    height: est.height, canopy: est.canopy, greenness: stats.greenness, healthScore: stats.healthScore,
+    issues: rep.issues, summary: rep.summary, advice: rep.advice, isDurian: true
   };
-  if (r.healthScore === null) r.healthScore = local.healthScore;
   const st = statusOf(r.healthScore);
+  const methodTxt = { compare: 'เทียบขนาดกับภาพครั้งก่อนที่ถ่ายจุดเดิม', prev: 'ใช้ความสูงครั้งก่อนเป็นฐาน', age: 'ภาพแรก: ประมาณจากอายุต้น' }[est.method] || '';
 
   $('#ai-box').innerHTML = `
-    ${aiErr ? `<div class="alert mb">${icon('info')}<div>${esc(aiErr)}</div></div>` : `<div class="alert green mb">${icon('sparkles')}<div><b>วิเคราะห์ด้วย Gemini AI</b></div></div>`}
+    ${ai ? `<div class="alert green mb">${icon('sparkles')}<div><b>วิเคราะห์ด้วย Gemini AI</b></div></div>`
+      : `<div class="alert green mb">${icon('scan-eye')}<div><b>วิเคราะห์ด้วยระบบในเครื่อง</b> <span class="muted">(ไม่ใช้คีย์)</span>${methodTxt ? `<div>${esc(methodTxt)}</div>` : ''}</div></div>`}
+    <div id="mk-notes">${est.notes.map((n) => `<div class="alert mb">${icon('info')}<div>${esc(n)}</div></div>`).join('')}</div>
     ${!r.isDurian ? `<div class="alert red mb">${icon('triangle-alert')}<div>AI ไม่แน่ใจว่าภาพนี้เป็นต้นทุเรียน กรุณาถ่ายใหม่ให้เห็นทั้งต้น</div></div>` : ''}
     <div class="flex wrap" style="gap:20px">
-      <div class="gauge" style="--p:${r.healthScore};--c:${STATUS[st].color}"><div><div><b>${fmtNum(r.healthScore)}</b><small>Health Score</small></div></div></div>
-      <div class="grow">${badge(st)}<p class="mt" style="font-size:1.08rem">${esc(r.summary)}</p></div>
+      <div class="gauge" id="gauge" style="--p:${r.healthScore};--c:${STATUS[st].color}"><div><div><b id="gauge-v">${fmtNum(r.healthScore)}</b><small>Health Score</small></div></div></div>
+      <div class="grow"><span id="st-badge">${badge(st)}</span><p class="mt" id="sum-txt" style="font-size:1.08rem;white-space:pre-line">${esc(r.summary)}</p></div>
     </div>
     ${r.issues.length ? `<h3 class="mt2">${icon('bug')} พบอาการผิดปกติ</h3>${r.issues.map((i) => `<div class="issue ${esc(i.severity || 'medium')} mt"><div><b>${esc(i.name)}</b>${i.confidence ? ` <span class="muted">(มั่นใจ ${fmtNum(i.confidence)}%)</span>` : ''}${i.symptoms ? `<div>${esc(i.symptoms)}</div>` : ''}</div></div>`).join('')}`
-      : `<div class="alert green mt">${icon('shield-check')}<div><b>ไม่พบโรคหรือแมลงที่ชัดเจน</b></div></div>`}
+      : `<div class="alert green mt">${icon('shield-check')}<div><b>ไม่พบอาการผิดปกติที่ชัดเจน</b></div></div>`}
     ${r.advice ? `<h3 class="mt2">${icon('list-checks')} คำแนะนำ</h3><ol class="mt">${r.advice.split('\n').filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
     <form id="save-form" class="mt2">
       <h3 class="mb">${icon('ruler')} ค่าที่วัดได้ (แก้ไขได้)</h3>
       <div class="grid" style="grid-template-columns:1fr 1fr">
-        <div class="field"><label>ความสูง (ซม.)</label><input class="input" type="number" step="any" inputmode="decimal" name="height" value="${r.height ?? ''}"></div>
-        <div class="field"><label>ทรงพุ่ม (ซม.)</label><input class="input" type="number" step="any" inputmode="decimal" name="canopy" value="${r.canopy ?? ''}"></div>
+        <div class="field"><label>ความสูง (ซม.)</label><input class="input input-xl" type="number" step="any" inputmode="decimal" name="height" value="${r.height ?? ''}"></div>
+        <div class="field"><label>ทรงพุ่ม (ซม.)</label><input class="input input-xl" type="number" step="any" inputmode="decimal" name="canopy" value="${r.canopy ?? ''}"></div>
         <div class="field"><label>ความเขียว (%)</label><input class="input" type="number" min="0" max="100" name="greenness" value="${r.greenness ?? ''}"></div>
         <div class="field"><label>Health Score</label><input class="input" type="number" min="0" max="100" name="healthScore" value="${r.healthScore ?? ''}" required></div>
       </div>
@@ -154,21 +163,44 @@ async function analyzeFlow(view, tree, canvas, prev) {
     </form>`;
   refreshIcons();
 
-  $('#save-form').onsubmit = async (e) => {
+  // เส้นวัดบนภาพ: ลากแล้วคำนวณใหม่ทันที
+  const form = $('#save-form');
+  const live = () => {
+    $('#mk-live').innerHTML = `<div class="mk-num"><span>สูง</span><b>${fmtNum(est.height)}</b><small>ซม.</small></div><div class="mk-num"><span>ทรงพุ่ม</span><b>${fmtNum(est.canopy)}</b><small>ซม.</small></div>${est.dh !== null ? `<div class="mk-num"><span>โตขึ้น</span><b>${est.dh >= 0 ? '+' : ''}${fmtNum(est.dh, 1)}</b><small>%</small></div>` : ''}`;
+  };
+  $('#mk-help').hidden = false;
+  marksEditor($('#mk-stage'), mk, (done) => {
+    est = Vision.estimate(tree, mk, refInfo);
+    if (!ai) { form.height.value = est.height ?? ''; form.canopy.value = est.canopy ?? ''; }
+    live();
+    if (done && !ai) {
+      stats = Vision.colorStats(cl, mk);
+      const rp = Vision.report(stats, est, refInfo);
+      Object.assign(r, { greenness: stats.greenness, healthScore: stats.healthScore, issues: rp.issues, summary: rp.summary, advice: rp.advice });
+      form.greenness.value = stats.greenness; form.healthScore.value = stats.healthScore;
+      const s2 = statusOf(stats.healthScore);
+      $('#gauge').style.setProperty('--p', stats.healthScore); $('#gauge').style.setProperty('--c', STATUS[s2].color);
+      $('#gauge-v').textContent = fmtNum(stats.healthScore); $('#st-badge').innerHTML = badge(s2); $('#sum-txt').textContent = rp.summary;
+      $('#mk-notes').innerHTML = est.notes.map((n) => `<div class="alert mb">${icon('info')}<div>${esc(n)}</div></div>`).join(''); refreshIcons();
+    }
+  });
+  live();
+
+  form.onsubmit = async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     const rec = {
       id: uid('P-'), treeId: tree.id, date: f.date, fileId: '', url: '',
       height: num(f.height) ?? '', canopy: num(f.canopy) ?? '', greenness: num(f.greenness) ?? '', healthScore: num(f.healthScore) ?? '',
       status: statusOf(f.healthScore), issues: JSON.stringify(r.issues), summary: r.summary, advice: r.advice,
-      source, note: f.note, createdAt: new Date().toISOString()
+      source, metrics: Vision.metricsOf(mk), note: f.note, createdAt: new Date().toISOString()
     };
     const btn = e.target.querySelector('button'); btn.disabled = true;
     // บันทึกในเครื่องทันที แล้วส่งรูปขึ้น Google Drive/Sheet เบื้องหลัง (ไม่ต้องรอ ไม่ค้าง)
     const up = DS.savePhoto(rec, DS.mode === 'demo' ? shrinkForDemo(canvas) : dataUrl);
     toast(DS.mode === 'live' ? 'บันทึกผลตรวจ ' + tree.id + ' แล้ว · กำลังส่งรูปขึ้นระบบ...' : 'บันทึกผลตรวจ ' + tree.id + ' เรียบร้อย');
     location.hash = '#/tree/' + encodeURIComponent(tree.id);
-    up.then((r) => { if (r && !r.queued && DS.mode === 'live') toast('ส่งรูป ' + tree.id + ' ขึ้น Google Sheet เรียบร้อย ✅'); }).catch(() => { });
+    up.then((x) => { if (x && !x.queued && DS.mode === 'live') toast('ส่งรูป ' + tree.id + ' ขึ้น Google Sheet เรียบร้อย ✅'); }).catch(() => { });
   };
 }
 
@@ -177,38 +209,3 @@ function shrinkForDemo(canvas) {
   return c.toDataURL('image/jpeg', 0.6);
 }
 
-/* วิเคราะห์สีใบเบื้องต้นในเครื่อง (ใช้เมื่อ AI ออนไลน์ไม่พร้อม) */
-function localAnalyze(canvas) {
-  const c = drawToCanvas(canvas, 220);
-  const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
-  let green = 0, yellow = 0, brown = 0, total = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-    total++;
-    if (max < 0.12 || d / (max || 1) < 0.18) continue;
-    let h;
-    if (max === r) h = 60 * (((g - b) / d) % 6); else if (max === g) h = 60 * ((b - r) / d + 2); else h = 60 * ((r - g) / d + 4);
-    if (h < 0) h += 360;
-    if (h >= 70 && h <= 165) green++;
-    else if (h >= 42 && h < 70) yellow++;
-    else if (h >= 15 && h < 42 && max < 0.7) brown++;
-  }
-  const veg = green + yellow + brown;
-  const greenness = veg ? Math.round((green / veg) * 100) : 0;
-  const cover = veg / total;
-  const yR = veg ? yellow / veg : 0, bR = veg ? brown / veg : 0;
-  const healthScore = clamp(Math.round(greenness * 0.8 + 20 * Math.min(1, cover / 0.3)), 0, 100);
-  const issues = [];
-  if (yR > 0.22) issues.push({ name: 'ใบเหลือง (อาจขาดธาตุอาหาร/น้ำ)', severity: yR > 0.35 ? 'high' : 'medium', confidence: Math.round(40 + yR * 100) });
-  if (bR > 0.18) issues.push({ name: 'ใบแห้ง/ใบไหม้ (สันนิษฐาน)', severity: bR > 0.3 ? 'high' : 'medium', confidence: Math.round(40 + bR * 100) });
-  if (cover < 0.08) issues.push({ name: 'เห็นใบน้อยในภาพ — ควรถ่ายให้เห็นทรงพุ่มชัดขึ้น', severity: 'low', confidence: 50 });
-  const advice = [];
-  if (yR > 0.22) advice.push('ตรวจความชื้นดิน และใส่ปุ๋ยสูตร 15-15-15 ร่วมกับปุ๋ยอินทรีย์', 'ฉีดพ่นธาตุอาหารเสริมทางใบ (แมกนีเซียม สังกะสี)');
-  if (bR > 0.18) advice.push('ตรวจโคนต้นว่ามีแผลเน่าหรือไม่ (โรครากเน่าโคนเน่า)', 'ตัดใบที่แห้งเสียทิ้ง และฉีดไตรโคเดอร์มารอบโคนต้น');
-  if (!advice.length) advice.push('ใบมีสีเขียวดี ดูแลตามรอบปกติ', 'ถ่ายภาพติดตามทุก 2 สัปดาห์ในมุมเดิม');
-  return {
-    greenness, healthScore, issues, advice: advice.join('\n'),
-    summary: `ความเขียวของใบ ${greenness}% · พื้นที่ใบในภาพ ${Math.round(cover * 100)}% (การวิเคราะห์สีเบื้องต้น)`
-  };
-}
