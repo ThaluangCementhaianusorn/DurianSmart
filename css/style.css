@@ -722,3 +722,38 @@ label.btn { cursor: pointer; }
   .tree-card:hover, .row-item:hover { box-shadow: 0 12px 28px rgba(20, 83, 45, .14); }
 }
 @media (min-width: 1500px) { .tree-grid { grid-template-columns: repeat(5, 1fr); } }
+
+/* ===== ตรวจโรค / แมลง ===== */
+.dz h2 { display: flex; gap: 10px; align-items: center; font-size: 1.4rem; padding-right: 40px; }
+.dz-leaf { margin: 12px 0; }
+.dz-leafres { display: flex; gap: 12px; align-items: center; margin-top: 10px; background: var(--bg); border-radius: 14px; padding: 10px; }
+.dz-leafres img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; flex: none; }
+.dz-group { margin-top: 16px; }
+.dz-group > b { display: flex; gap: 8px; align-items: center; font-size: 1.05rem; color: var(--green-800); }
+.dz-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.dz-chip { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 14px; font: inherit; font-size: .98rem; text-align: left; cursor: pointer; line-height: 1.35; color: var(--ink); }
+.dz-chip.on { border-color: var(--green-600); background: var(--green-50); box-shadow: inset 0 0 0 1px var(--green-600); font-weight: 700; }
+.dz-chip.on::before { content: '✓ '; color: var(--green-700); }
+.dz-chip.on.auto::before { content: '✨ '; }
+#dz-hidden { display: flex; flex-wrap: wrap; gap: 8px; }
+.dz-tag { background: #fef3c7; border-radius: 999px; padding: 6px 6px 6px 12px; font-size: .9rem; display: inline-flex; align-items: center; gap: 6px; }
+.dz-tag button { border: 0; background: rgba(0,0,0,.08); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 1rem; }
+.dz-result { margin-top: 20px; }
+.dz-result h3 { display: flex; gap: 8px; align-items: center; }
+.dz-card { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-top: 10px; background: #fff; }
+.dz-card.top { border: 2px solid var(--green-600); box-shadow: var(--shadow); }
+.dz-card-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dz-card-h b { font-size: 1.12rem; display: block; } .dz-card-h small { color: var(--muted); }
+.dz-pct { text-align: center; flex: none; } .dz-pct b { font-size: 1.5rem; font-family: var(--font-head); } .dz-pct small { display: block; font-size: .8rem; }
+.dz-pct.bad b { color: var(--bad); } .dz-pct.warn b { color: var(--warn); } .dz-pct.none b { color: var(--muted); }
+.dz-bar { height: 8px; background: #eef2ee; border-radius: 4px; overflow: hidden; margin: 8px 0; } .dz-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--bad)); }
+.dz-why { font-size: .9rem; color: var(--ink-2); }
+.dz-check { margin-top: 8px; background: #eff6ff; border-radius: 12px; padding: 8px 12px; font-size: .95rem; line-height: 1.5; }
+.dz-treat { margin: 8px 0 0; padding-left: 22px; line-height: 1.55; } .dz-treat li { margin: 3px 0; }
+.dz-found { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+.dz-found > b { display: flex; gap: 8px; align-items: center; }
+.dz-found-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; align-items: baseline; }
+.dz-pct-s { font-weight: 800; font-family: var(--font-head); } .dz-pct-s.bad { color: var(--bad); } .dz-pct-s.warn { color: var(--warn); } .dz-pct-s.none { color: var(--muted); }
+@media (max-width: 600px) { .dz-chip { flex: 1 1 100%; } }
+.dz-sticky { position: sticky; bottom: -1px; margin: 16px -4px 0; width: calc(100% + 8px); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--green-800); color: #fff; font: inherit; font-size: 1rem; text-align: left; cursor: pointer; box-shadow: 0 -6px 20px rgba(0,0,0,.15); z-index: 2; }
+.dz-sticky b { color: var(--gold); } .dz-sticky u { margin-left: auto; font-size: .9rem; opacity: .9; }

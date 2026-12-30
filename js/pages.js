@@ -363,6 +363,7 @@ function pageTree(view, params) {
       <div class="btn-row mt">
         <a class="btn btn-gold btn-lg" href="#/camera/${encodeURIComponent(t.id)}">${icon('camera')} ถ่ายรูป + AI</a>
         <a class="btn btn-primary btn-lg" href="#/log?tree=${encodeURIComponent(t.id)}">${icon('notebook-pen')} บันทึกการดูแล</a>
+        <button type="button" class="btn btn-ghost btn-lg" id="dz-tree">${icon('microscope')} ตรวจโรค / แมลง</button>
       </div>
     </div>
   </div>
@@ -385,6 +386,7 @@ function pageTree(view, params) {
   $('#show-qr').onclick = () => showQR(t);
   const tabs = { gallery: () => tabGallery(id), charts: () => tabCharts(id), history: () => tabHistory(id), records: () => tabRecords(id) };
   const show = (k) => { Charts.clear(); App.stopTimelapse(); $$('#tree-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === k)); $('#tab-body').innerHTML = ''; tabs[k](); refreshIcons(); };
+  $('#dz-tree').onclick = () => Disease.open({ title: 'ตรวจหาโรค / แมลง · ' + t.id, pre: Disease.fromContext(null, null, Vision.careStatus(t)) });
   $$('#tree-tabs button').forEach((b) => b.onclick = () => show(b.dataset.tab));
   show('gallery');
 }

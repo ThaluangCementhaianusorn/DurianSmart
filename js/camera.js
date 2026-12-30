@@ -181,12 +181,16 @@ async function analyzeFlow(view, tree, canvas, prev) {
   const LV = { good: 'var(--good)', warn: 'var(--warn)', bad: 'var(--bad)', none: 'var(--muted)' };
   const PRI = { 1: ['ด่วน', 'bad'], 2: ['ควรทำ', 'warn'], 3: ['ติดตาม', 'good'] };
 
+  // ผลตรวจโรค/แมลงจากการเลือกอาการ
+  let diag = [], diagTicked = null;
+  const diagIssues = () => diag.filter((r) => r.pct >= 45).map((r) => ({ name: r.d.name, severity: r.pct >= 70 ? 'high' : 'medium', confidence: r.pct, symptoms: r.hits.map((k) => SYMPTOM_LABEL[k]).filter(Boolean).join(', ') }));
+  const diagActions = () => diag.slice(0, 1).filter((r) => r.pct >= 45).map((r) => ({ pri: r.pct >= 70 ? 1 : 2, title: 'รักษา' + r.d.name, how: r.d.treat.join(' · ') + ' (ยืนยันโดย: ' + r.d.check + ')' }));
   const resultHTML = () => {
     const score = ai ? (num(ai.healthScore) ?? stats.healthScore) : stats.healthScore;
     const st = statusOf(score);
     const verdict = ai ? (ai.summary || dx.verdict) : dx.verdict;
     const actions = ai && (ai.recommendations || []).length ? ai.recommendations.map((x) => ({ pri: 2, title: x, how: '' })) : dx.actions;
-    const issues = ai && Array.isArray(ai.issues) ? ai.issues : dx.issues;
+    const issues = diagIssues().concat(ai && Array.isArray(ai.issues) ? ai.issues : dx.issues);
     return `
     ${ai ? `<div class="alert green mb">${icon('sparkles')}<div><b>วิเคราะห์ด้วย Gemini AI</b> + ผลตรวจในเครื่อง</div></div>`
       : `<div class="alert green mb">${icon('scan-eye')}<div><b>วิเคราะห์ด้วยระบบในเครื่อง</b> <span class="muted">(ไม่ใช้คีย์)</span><div>${esc(methodTxt[est.method] || '')}</div></div></div>`}
@@ -196,8 +200,12 @@ async function analyzeFlow(view, tree, canvas, prev) {
       <div class="grow">${badge(st)}<p class="dx-verdict">${esc(verdict)}</p></div>
     </div>
     ${issues.length ? `<div class="dx-issues">${issues.map((i) => `<span class="dx-chip ${esc(i.severity || 'medium')}">${esc(i.name)}</span>`).join('')}</div>` : ''}
+    <div class="dz-box mt2">
+      ${diag.length ? `<div class="dz-found"><b>${icon('stethoscope')} ผลตรวจโรค/แมลง</b>${diag.map((r, i) => `<div class="dz-found-row"><span>${i + 1}. <b>${esc(r.d.name)}</b> <small class="muted">${esc(r.d.sci)}</small></span><span class="dz-pct-s ${Disease.level(r.pct)[1]}">${r.pct}%</span></div>`).join('')}</div>` : ''}
+      <button type="button" class="btn ${diag.length ? 'btn-ghost' : 'btn-gold'} btn-lg btn-block" id="dz-open">${icon('microscope')} ${diag.length ? 'แก้ไขอาการ / ตรวจใหม่' : 'ตรวจหาชื่อโรค / แมลง (เลือกอาการที่เห็น)'}</button>
+    </div>
     <h3 class="mt2">${icon('list-checks')} สิ่งที่ควรทำ</h3>
-    <div class="dx-actions">${actions.map((a) => `<div class="dx-act ${PRI[a.pri][1]}"><span class="dx-pri">${PRI[a.pri][0]}</span><div><b>${esc(a.title)}</b>${a.how ? `<div>${esc(a.how)}</div>` : ''}</div></div>`).join('')}</div>
+    <div class="dx-actions">${diagActions().concat(actions).map((a) => `<div class="dx-act ${PRI[a.pri][1]}"><span class="dx-pri">${PRI[a.pri][0]}</span><div><b>${esc(a.title)}</b>${a.how ? `<div>${esc(a.how)}</div>` : ''}</div></div>`).join('')}</div>
     <h3 class="mt2">${icon('clipboard-list')} ผลตรวจละเอียด</h3>
     <div class="dx-checks">${dx.checks.map((c) => `<div class="dx-row"><span class="dx-dot" style="background:${LV[c.lv]}"></span><div class="dx-k">${esc(c.k)}</div><div class="dx-v">${esc(c.v)}${c.bar ? `<div class="leafbar"><i style="width:${c.bar.dg * 100}%;background:#15803d"></i><i style="width:${c.bar.lg * 100}%;background:#86efac"></i><i style="width:${c.bar.y * 100}%;background:#facc15"></i><i style="width:${c.bar.b * 100}%;background:#a16207"></i></div>` : ''}</div></div>`).join('')}</div>
     <p class="muted mt" style="font-size:.85rem">ผลจากการวิเคราะห์ภาพเป็นการประเมินเบื้องต้น ควรตรวจหน้างานประกอบ · ปริมาณปุ๋ย/สารเป็นแนวทางทั่วไป ใช้ตามฉลากและคำแนะนำเกษตรอำเภอ</p>`;
@@ -217,6 +225,15 @@ async function analyzeFlow(view, tree, canvas, prev) {
       <button class="btn btn-primary btn-lg btn-block">${icon('save')} บันทึกรูปและผลตรวจ</button>
     </form>`;
   refreshIcons();
+  const bindDz = () => {
+    const b = $('#dz-open'); if (!b) return;
+    b.onclick = () => Disease.open({
+      title: 'ตรวจหาโรค / แมลง · ' + tree.id,
+      pre: diagTicked ? new Set(diagTicked) : Disease.fromContext(stats, rain, care),
+      onApply: (rs, ticked) => { diag = rs; diagTicked = ticked; $('#res-box').innerHTML = resultHTML(); refreshIcons(); bindDz(); toast('เพิ่มผลตรวจโรคแล้ว'); }
+    });
+  };
+  bindDz();
   const form = $('#save-form');
   const fill = (all) => {
     form.height.value = ai && num(ai.heightCm) ? num(ai.heightCm) : (est.height ?? '');
@@ -231,19 +248,20 @@ async function analyzeFlow(view, tree, canvas, prev) {
   marksEditor($('#mk-stage'), mk, (done) => {
     est = Vision.estimate(tree, mk, refInfo);
     fill(false); live();
-    if (done) { compute(); fill(true); $('#res-box').innerHTML = resultHTML(); refreshIcons(); }
+    if (done) { compute(); fill(true); $('#res-box').innerHTML = resultHTML(); refreshIcons(); bindDz(); }
   });
   live();
 
   form.onsubmit = async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    const issues = ai && Array.isArray(ai.issues) ? ai.issues : dx.issues;
+    const issues = diagIssues().concat(ai && Array.isArray(ai.issues) ? ai.issues : dx.issues);
+    const dAdv = diagActions().map((a) => `[${a.pri === 1 ? 'ด่วน' : 'ควรทำ'}] ${a.title}: ${a.how}`).join('\n');
     const rec = {
       id: uid('P-'), treeId: tree.id, date: f.date, fileId: '', url: '',
       height: num(f.height) ?? '', canopy: num(f.canopy) ?? '', greenness: num(f.greenness) ?? '', healthScore: num(f.healthScore) ?? '',
       status: statusOf(f.healthScore), issues: JSON.stringify(issues), summary: ai ? (ai.summary || dx.summary) : dx.summary,
-      advice: ai ? (ai.recommendations || []).join('\n') : dx.advice,
+      advice: [dAdv, ai ? (ai.recommendations || []).join('\n') : dx.advice].filter(Boolean).join('\n'),
       source, metrics: Vision.metricsOf(mk), note: f.note, createdAt: new Date().toISOString()
     };
     e.target.querySelector('button').disabled = true;

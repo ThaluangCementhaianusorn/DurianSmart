@@ -1,8 +1,8 @@
 /* DurianSmart service worker – ใช้งานแบบออฟไลน์ในสวน */
-const CACHE = 'duriansmart-v10';
+const CACHE = 'duriansmart-v11';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/config.js', './js/utils.js', './js/demo.js', './js/api.js', './js/weather.js', './js/pages.js', './js/vision.js', './js/camera.js', './js/reports.js', './js/app.js',
+  './js/config.js', './js/utils.js', './js/demo.js', './js/api.js', './js/weather.js', './js/pages.js', './js/vision.js', './js/diseases.js', './js/camera.js', './js/reports.js', './js/app.js',
   './assets/logo.jpg', './assets/icon-192.png', './assets/icon-512.png'
 ];
 // ไลบรารี/ฟอนต์/รูปที่แคชได้ (ใช้แคชก่อน)
