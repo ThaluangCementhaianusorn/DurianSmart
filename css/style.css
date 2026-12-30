@@ -839,3 +839,14 @@ label.btn { cursor: pointer; }
   .gm-tree { width: 46px; } .gm-crown { width: 42px; height: 42px; border-width: 3px; } .gm-crown b { font-size: .9rem; }
   .gm-trees { gap: 5px; }
 }
+/* แผนผังย่อ/ขยายตามความกว้างการ์ด (วางคู่กับสภาพอากาศ) */
+.gm .map-wrap { container-type: inline-size; }
+.gm-field { min-width: 0; }
+.gm-tree { width: auto; flex: 1 1 0; min-width: 38px; max-width: 60px; }
+.gm-crown { width: 100%; height: auto; aspect-ratio: 1; max-width: 52px; }
+@container (max-width: 520px) {
+  .gm-count { display: none; }
+  .gm-label { width: 40px; } .gm-label b { font-size: 1.05rem; }
+  .gm-row { padding: 6px; gap: 6px; } .gm-trees { gap: 5px; }
+  .gm-crown { border-width: 3px; } .gm-crown b { font-size: .9rem; }
+}

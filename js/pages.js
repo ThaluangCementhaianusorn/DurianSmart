@@ -218,18 +218,18 @@ function pageDashboard(view) {
 
   <div class="grid g2 mt2">
     <div class="card"><div class="card-title">${icon('cloud-sun')} อากาศวันนี้ & การให้น้ำ</div><div id="wx-box"><div class="loader"></div></div></div>
+    <div class="card"><div class="card-title">${icon('map')} แผนผังสวน (แตะที่ต้น)</div>${mapHTML(trees)}</div>
+  </div>
+
+  <div class="grid g2 mt2">
     <div class="card"><div class="card-title">${icon('search')} ดูข้อมูลรายต้น</div>
       <select class="input input-xl" id="dash-tree">${trees.map((t) => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.id)} · ${esc(t.name)} · ${STATUS[Calc.statusOfTree(t.id)].label}</option>`).join('')}</select>
       <div id="dash-tree-body" class="mt"></div></div>
+    <div class="card"><div class="card-title">${icon('chart-line')} การเติบโตเฉลี่ย 12 เดือน</div><div class="chart-box"><canvas id="ch-growth"></canvas></div></div>
   </div>
 
   <div class="section-title"><h2>${icon('wallet')} สรุปค่าใช้จ่าย</h2><div class="btn-row"><a href="#/expenses" class="btn btn-sm btn-gold">${icon('plus')} เพิ่มรายจ่าย</a><a href="#/reports?kind=year" class="btn btn-sm btn-soft">รายงานเต็ม</a></div></div>
   <div class="card">${expenseHTML()}</div>
-
-  <div class="grid g2 mt2">
-    <div class="card"><div class="card-title">${icon('map')} แผนผังสวน (แตะที่ต้น)</div>${mapHTML(trees)}</div>
-    <div class="card"><div class="card-title">${icon('chart-line')} การเติบโตเฉลี่ย 12 เดือน</div><div class="chart-box"><canvas id="ch-growth"></canvas></div></div>
-  </div>
 
   ${watch.length ? `<div class="section-title"><h2>${icon('triangle-alert')} ต้นที่ต้องเฝ้าระวัง</h2></div>
   <div class="list">${watch.slice(0, 6).map(({ t, p, st }) => {
