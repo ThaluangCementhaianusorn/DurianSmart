@@ -7,7 +7,6 @@
  *  2) เลือกฟังก์ชัน setup แล้วกด "เรียกใช้" (อนุญาตสิทธิ์)
  *  3) ตั้งค่าโปรเจกต์ > Script Properties:
  *       GEMINI_API_KEY = (คีย์จาก https://aistudio.google.com/apikey)
- *       APP_TOKEN      = (รหัสผ่านสำหรับบันทึกข้อมูล – ไม่บังคับแต่แนะนำ)
  *       GEMINI_MODEL   = gemini-2.5-flash (ไม่บังคับ)
  *  4) การทำให้ใช้งานได้ > การทำให้ใช้งานได้รายการใหม่ > เว็บแอป
  *       ดำเนินการในฐานะ: ฉัน | ผู้มีสิทธิ์เข้าถึง: ทุกคน
@@ -16,11 +15,11 @@
 
 const SHEETS = {
   Trees: ['id', 'name', 'variety', 'plantDate', 'price', 'row', 'col', 'note', 'createdAt', 'updatedAt'],
-  Activities: ['id', 'date', 'scope', 'treeIds', 'type', 'product', 'amountPerTree', 'unit', 'totalAmount', 'cost', 'note', 'createdAt', 'updatedAt'],
+  Activities: ['id', 'date', 'scope', 'treeIds', 'type', 'product', 'amountPerTree', 'unit', 'totalAmount', 'cost', 'note', 'photoId', 'photoUrl', 'createdAt', 'updatedAt'],
   Photos: ['id', 'treeId', 'date', 'fileId', 'url', 'height', 'canopy', 'greenness', 'healthScore', 'status', 'issues', 'summary', 'advice', 'source', 'note', 'createdAt', 'updatedAt'],
   Reminders: ['id', 'title', 'type', 'product', 'intervalDays', 'lastDone', 'amountPerTree', 'unit', 'scope', 'treeIds', 'active', 'note', 'createdAt', 'updatedAt']
 };
-const TEXT_COLS = ['id', 'date', 'plantDate', 'lastDone', 'treeIds', 'treeId', 'fileId', 'createdAt', 'updatedAt'];
+const TEXT_COLS = ['id', 'photoId', 'date', 'plantDate', 'lastDone', 'treeIds', 'treeId', 'fileId', 'createdAt', 'updatedAt'];
 const PHOTO_ROOT_NAME = 'DurianSmart_Photos';
 
 /* ====================== HTTP ====================== */
@@ -71,8 +70,8 @@ function doPost(e) {
     try {
       let result;
       switch (action) {
-        case 'upsert': result = { record: upsert(body.sheet, body.record) }; break;
-        case 'upsertMany': result = { records: (body.items || []).map(function (it) { return upsert(it.sheet, it.record); }) }; break;
+        case 'upsert': result = { record: upsert(body.sheet, withImage(body.record, body.image)) }; break;
+        case 'upsertMany': result = { records: (body.items || []).map(function (it) { return upsert(it.sheet, withImage(it.record, it.image)); }) }; break;
         case 'delete': deleteRecord(body.sheet, body.id); result = {}; break;
         case 'savePhoto': result = { record: savePhoto(body.record, body.image) }; break;
         default: throw new Error('ไม่รู้จักคำสั่ง: ' + action);
@@ -92,10 +91,7 @@ function json(obj) {
 }
 
 function checkToken(token) {
-  const required = PropertiesService.getScriptProperties().getProperty('APP_TOKEN');
-  if (required && String(token || '') !== String(required)) {
-    throw new Error('UNAUTHORIZED: รหัสผ่านสำหรับบันทึกข้อมูลไม่ถูกต้อง (ตั้งค่าที่หน้า "ตั้งค่า")');
-  }
+  // ไม่ต้องใช้รหัสผ่าน: ทุกคนที่มีลิงก์บันทึกข้อมูลได้
 }
 
 /* ====================== Version (สำหรับเรียลไทม์) ====================== */
@@ -238,20 +234,37 @@ function getTreeFolder(treeId) {
   return it.hasNext() ? it.next() : root.createFolder(treeId);
 }
 
+/* เก็บรูปลง Drive แล้วคืน fileId */
+function storeImage(imageBase64, folder, fileName) {
+  const clean = String(imageBase64).replace(/^data:image\/\w+;base64,/, '');
+  const blob = Utilities.newBlob(Utilities.base64Decode(clean), 'image/jpeg', fileName);
+  const file = folder.createFile(blob);
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (e) {
+    // บางองค์กร (Google Workspace) ไม่อนุญาตการแชร์แบบสาธารณะ
+  }
+  return file.getId();
+}
+
+/* รูปแนบของบันทึกกิจกรรม → โฟลเดอร์ DurianSmart_Photos/_Activities */
+function withImage(record, imageBase64) {
+  if (!record || !imageBase64) return record;
+  const root = getRootFolder();
+  const it = root.getFoldersByName('_Activities');
+  const folder = it.hasNext() ? it.next() : root.createFolder('_Activities');
+  const id = storeImage(imageBase64, folder, 'ACT_' + (record.date || 'photo') + '_' + record.id + '.jpg');
+  record.photoId = id;
+  record.photoUrl = 'https://lh3.googleusercontent.com/d/' + id;
+  return record;
+}
+
 function savePhoto(record, imageBase64) {
   if (!record || !record.treeId) throw new Error('ไม่มีรหัสต้นของรูปภาพ');
   if (imageBase64) {
-    const clean = String(imageBase64).replace(/^data:image\/\w+;base64,/, '');
-    const blob = Utilities.newBlob(Utilities.base64Decode(clean), 'image/jpeg',
+    record.fileId = storeImage(imageBase64, getTreeFolder(record.treeId),
       record.treeId + '_' + (record.date || 'photo') + '_' + record.id + '.jpg');
-    const file = getTreeFolder(record.treeId).createFile(blob);
-    try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (e) {
-      // บางองค์กร (Google Workspace) ไม่อนุญาตการแชร์แบบสาธารณะ
-    }
-    record.fileId = file.getId();
-    record.url = 'https://lh3.googleusercontent.com/d/' + file.getId();
+    record.url = 'https://lh3.googleusercontent.com/d/' + record.fileId;
   }
   return upsert('Photos', record);
 }

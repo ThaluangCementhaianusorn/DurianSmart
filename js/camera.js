@@ -26,10 +26,11 @@ function pageCamera(view, params) {
       </div>
       ${prevImg ? `<div class="flex mt"><span class="label">${icon('ghost')} ความเข้มเงา</span><input type="range" class="range grow" id="ghost-op" min="0" max="80" value="35"></div>` : ''}
       <div class="cam-controls">
-        <label class="round-btn" title="เลือกรูปจากเครื่อง">${icon('image-up')}<input type="file" accept="image/*" capture="environment" id="file-in" hidden></label>
+        <label class="round-btn" title="เลือกรูปในเครื่อง">${icon('images')}<input type="file" accept="image/*" class="file-in" hidden></label>
         <button class="shutter" id="shutter" aria-label="ถ่ายรูป"></button>
         <button class="round-btn" id="flip" title="สลับกล้อง">${icon('switch-camera')}</button>
       </div>
+      <label class="btn btn-gold btn-lg btn-block">${icon('images')} เลือกรูปในเครื่อง (อัลบั้ม/แกลเลอรี)<input type="file" accept="image/*" class="file-in" hidden></label>
     </div>
     <div class="card" id="cam-side">
       <div class="card-title">${icon('info')} ข้อมูลครั้งก่อน</div>
@@ -63,13 +64,14 @@ function pageCamera(view, params) {
     Cam.stop();
     analyzeFlow(view, tree, canvas, prev);
   };
-  $('#file-in').onchange = async (e) => {
+  $$('.file-in').forEach((inp) => inp.onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
-    const img = await fileToImage(f);
+    let img;
+    try { img = await fileToImage(f); } catch (err) { return toast('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'warn'); }
     const canvas = drawToCanvas(img, 1280);
     Cam.stop();
     analyzeFlow(view, tree, canvas, prev);
-  };
+  });
 }
 
 function cameraPickTree(view) {

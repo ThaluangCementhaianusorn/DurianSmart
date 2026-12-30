@@ -159,13 +159,14 @@ const DS = {
 
   /* ---------- mutations ---------- */
   _applyLocal(action, p, fromQueue) {
-    const up = (sheet, rec) => {
+    const up = (sheet, rec, image) => {
       const arr = this.data[SHEET_KEYS[sheet]];
+      if (image) { rec = Object.assign({}, rec); if (this.mode === 'demo') rec.photoUrl = image; else rec.photoLocal = image; }
       const i = arr.findIndex((x) => String(x.id) === String(rec.id));
       if (i >= 0) arr[i] = Object.assign({}, arr[i], rec); else arr.push(Object.assign({}, rec));
     };
-    if (action === 'upsert') up(p.sheet, p.record);
-    else if (action === 'upsertMany') p.items.forEach((it) => up(it.sheet, it.record));
+    if (action === 'upsert') up(p.sheet, p.record, p.image);
+    else if (action === 'upsertMany') p.items.forEach((it) => up(it.sheet, it.record, it.image));
     else if (action === 'delete') {
       const k = SHEET_KEYS[p.sheet];
       this.data[k] = this.data[k].filter((x) => String(x.id) !== String(p.id));
@@ -186,6 +187,13 @@ const DS = {
       if (keepLocal) rec.localUrl = keepLocal; // แสดงรูปในเครื่องต่อจนกว่าจะรีเฟรช
       if (i >= 0) arr[i] = rec; else arr.push(rec);
     }
+    // รูปแนบของกิจกรรม: รับ photoUrl จากเซิร์ฟเวอร์
+    const items = action === 'upsert' ? [{ sheet: p.sheet, record: res.record }] : action === 'upsertMany' ? (p.items || []).map((it, k) => ({ sheet: it.sheet, record: (res.records || [])[k] })) : [];
+    items.forEach(({ sheet, record }) => {
+      if (!record || !record.photoUrl || !SHEET_KEYS[sheet]) return;
+      const x = this.data[SHEET_KEYS[sheet]].find((r) => String(r.id) === String(record.id));
+      if (x) { x.photoId = record.photoId; x.photoUrl = record.photoUrl; }
+    });
     if (res.version) this.version = res.version;
     this._saveCache();
     this.emit('data');
@@ -202,21 +210,7 @@ const DS = {
       this.setNet('online');
       return res;
     } catch (e0) {
-      let e = e0;
-      // ยังไม่มี/รหัสผิด → ถามรหัสสวนครั้งเดียว แล้วจำไว้ในเครื่องนี้
-      if (e.server && /UNAUTHORIZED/.test(e.message) && window.askToken) {
-        const t = await askToken();
-        if (t) {
-          this.saveConfig({ token: t });
-          try {
-            const res = await this.apiPost(action, payload);
-            this._applyServer(action, payload, res);
-            this.setNet('online');
-            toast('รหัสถูกต้อง บันทึกเรียบร้อย');
-            return res;
-          } catch (e2) { e = e2; }
-        }
-      }
+      const e = e0;
       if (e.server) {
         this.setNet('error');
         toast(e.message, 'err', 6000);
@@ -229,7 +223,7 @@ const DS = {
       return { queued: true };
     }
   },
-  upsert(sheet, record) { return this.mutate('upsert', { sheet, record }); },
+  upsert(sheet, record, image) { return this.mutate('upsert', image ? { sheet, record, image } : { sheet, record }); },
   upsertMany(items) { return this.mutate('upsertMany', { items }); },
   remove(sheet, id) { return this.mutate('delete', { sheet, id }); },
   savePhoto(record, image) { return this.mutate('savePhoto', { record, image }); },

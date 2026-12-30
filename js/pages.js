@@ -33,6 +33,19 @@ function last12Months(endDate = todayStr()) {
   return out;
 }
 function emptyHTML(ic, title, sub = '') { return `<div class="empty">${icon(ic)}<b>${esc(title)}</b>${esc(sub)}</div>`; }
+function actPhotoSrc(a, size = 800) {
+  if (!a) return '';
+  if (a.photoLocal) return a.photoLocal;
+  if (a.photoId) return `https://lh3.googleusercontent.com/d/${a.photoId}=w${size}`;
+  return a.photoUrl || '';
+}
+// แตะรูปย่อในรายการ → เปิดรูปใหญ่
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-view-photo]');
+  if (!b) return;
+  e.preventDefault();
+  openModal(`<img src="${esc(b.dataset.viewPhoto)}" alt="รูปแนบ" style="width:100%;border-radius:14px;display:block;margin-top:34px">`, { wide: true });
+});
 function actRow(a, showDelete = false) {
   const t = ACT_TYPES[a.type] || ACT_TYPES.other;
   const who = a.scope === 'all' ? 'ทั้งแปลง' : String(a.treeIds || '').split(',').join(', ');
@@ -42,6 +55,7 @@ function actRow(a, showDelete = false) {
     <div class="body"><b>${esc(a.product || t.label)}</b>
       <small>${fmtDate(a.date)} · ${esc(who)} ${amt ? '· ' + amt : ''}</small>
       ${a.note ? `<small>📝 ${esc(a.note)}</small>` : ''}</div>
+    ${actPhotoSrc(a) ? `<button type="button" class="act-thumb" data-view-photo="${esc(actPhotoSrc(a, 1600))}" aria-label="ดูรูป"><img src="${esc(actPhotoSrc(a, 200))}" alt="" loading="lazy"></button>` : ''}
     <div class="end">${num(a.cost) ? `<b>${fmtNum(a.cost)}</b><small class="muted">บาท</small>` : ''}
       ${showDelete ? `<a class="btn btn-sm btn-soft" href="#/log?edit=${encodeURIComponent(a.id)}" aria-label="แก้ไข">${icon("pencil")}</a> <button class="btn btn-sm btn-ghost" data-del-act="${esc(a.id)}" aria-label="ลบ">${icon('trash-2')}</button>` : ''}</div>
   </div>`;
@@ -505,6 +519,12 @@ function pageLog(view, params, query) {
     step: query.type ? (query.tree ? 3 : 2) : 1, type: query.type || '', scope: query.tree ? 'trees' : 'all', sel: new Set(query.tree ? [query.tree] : []),
     product: query.product || '', amount: num(query.amount) ?? '', unit: DEFAULT_UNIT[query.type] || 'กก.', cost: '', date: todayStr(), note: ''
   };
+  st.image = ''; // รูปแนบใหม่ (data URL)
+  st.oldPhoto = editing ? actPhotoSrc(editing) : '';
+  const photoPrevHTML = () => {
+    const src = st.image || st.oldPhoto;
+    return src ? `<div class="att-prev"><img src="${esc(src)}" alt="รูปแนบ"><button type="button" class="btn btn-sm btn-ghost" id="w-photo-del">${icon('x')} เอารูปออก</button></div>` : '';
+  };
   let tab = query.tab === 'hist' ? 'hist' : 'new';
 
   view.innerHTML = `
@@ -554,6 +574,12 @@ function pageLog(view, params, query) {
         <input class="input" type="date" id="w-date" value="${esc(st.date)}" style="width:auto;flex:1;min-width:180px"></div></div>
       <div class="field"><label>ค่าใช้จ่ายรวม (บาท) <span class="muted">· ไม่ใส่ก็ได้</span></label><input class="input input-xl" id="w-cost" type="number" inputmode="decimal" placeholder="0" value="${esc(st.cost)}"></div>
       <div class="field"><label>หมายเหตุ <span class="muted">· ไม่ใส่ก็ได้</span></label><input class="input" id="w-note" value="${esc(st.note)}" placeholder="เช่น ผสมน้ำ 20 ลิตร"></div>
+      <div class="field"><label>แนบรูป <span class="muted">· ไม่ใส่ก็ได้</span></label>
+        <div id="w-photo-prev">${photoPrevHTML()}</div>
+        <div class="btn-row">
+          <label class="btn btn-soft btn-lg">${icon('camera')} ถ่ายรูป<input type="file" accept="image/*" capture="environment" class="w-photo-in" hidden></label>
+          <label class="btn btn-soft btn-lg">${icon('images')} เลือกรูปในเครื่อง<input type="file" accept="image/*" class="w-photo-in" hidden></label>
+        </div></div>
       <div class="wiz-nav">${editing ? `<button class="btn btn-danger btn-lg" id="w-del">${icon('trash-2')} ลบ</button>` : `<button class="btn btn-ghost btn-lg" data-go="2">${icon('chevron-left')} ย้อนกลับ</button>`}
         <button class="btn btn-gold btn-lg btn-save" id="w-save">${icon('save')} บันทึก</button></div>`;
     }
@@ -601,6 +627,16 @@ function pageLog(view, params, query) {
     const dt = $('#w-date'); if (dt) dt.onchange = () => { st.date = dt.value; $$('[data-date]', body()).forEach((x) => x.classList.toggle('on', x.dataset.date === st.date)); };
     const cs = $('#w-cost'); if (cs) cs.oninput = () => st.cost = cs.value;
     const nt = $('#w-note'); if (nt) nt.oninput = () => st.note = nt.value;
+    const bindPhotoDel = () => { const d = $('#w-photo-del'); if (d) d.onclick = () => { st.image = ''; st.oldPhoto = ''; $('#w-photo-prev').innerHTML = ''; }; };
+    $$('.w-photo-in', body()).forEach((inp) => inp.onchange = async () => {
+      const f = inp.files[0]; inp.value = ''; if (!f) return;
+      try {
+        const img = await fileToImage(f);
+        st.image = drawToCanvas(img, 1280).toDataURL('image/jpeg', 0.8);
+        $('#w-photo-prev').innerHTML = photoPrevHTML(); refreshIcons(); bindPhotoDel();
+      } catch (e) { toast('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น', 'warn'); }
+    });
+    bindPhotoDel();
     const sv = $('#w-save'); if (sv) sv.onclick = save;
     const dl = $('#w-del'); if (dl) dl.onclick = async () => {
       if (!(await confirmBox('ลบบันทึกนี้?', 'ลบ'))) return;
@@ -618,7 +654,8 @@ function pageLog(view, params, query) {
       product: st.product, amountPerTree: num(st.amount) ?? '', unit: st.unit, totalAmount: +((num(st.amount) || 0) * nTrees()).toFixed(2),
       cost: num(st.cost) ?? '', note: (st.note || '').trim(), createdAt: editing ? editing.createdAt : new Date().toISOString()
     });
-    const items = [{ sheet: 'Activities', record: rec }];
+    if (!st.image && !st.oldPhoto) { rec.photoId = ''; rec.photoUrl = ''; delete rec.photoLocal; }
+    const items = [st.image ? { sheet: 'Activities', record: rec, image: st.image } : { sheet: 'Activities', record: rec }];
     if (!editing) {
       Calc.reminders().forEach((r) => {
         if (r.type === rec.type && r.product && r.product.trim() === rec.product && (r.scope !== 'all' || rec.scope === 'all') && (!r.lastDone || rec.date > r.lastDone)) {
@@ -753,7 +790,6 @@ function pageSettings(view) {
       <div><b>${DS.mode === 'live' ? 'เชื่อมต่อ Google Sheet แล้ว (เรียลไทม์)' : 'กำลังใช้โหมดตัวอย่าง'}</b>
       <div>${DS.mode === 'live' ? `ซิงก์ล่าสุด ${DS.lastSync ? new Date(DS.lastSync).toLocaleTimeString('th-TH') : '-'} · ข้อมูลรอส่ง ${q} รายการ` : 'ข้อมูลเก็บในเครื่องนี้เท่านั้น ใส่ URL ด้านล่างเพื่อใช้งานจริง'}</div></div></div>
     <div class="field"><label>URL ของ Apps Script Web App</label><input class="input" name="apiUrl" value="${esc(c.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec"><small>เว้นว่าง = โหมดตัวอย่าง</small></div>
-    <div class="field"><label>รหัสผ่านสำหรับบันทึกข้อมูล (APP_TOKEN)</label><input class="input" type="password" name="token" value="${esc(c.token)}" autocomplete="off"><small>ต้องตรงกับ APP_TOKEN ใน Script Properties (ถ้ามีการตั้งไว้)</small></div>
     <div class="field"><label>รีเฟรชข้อมูลอัตโนมัติทุก (วินาที)</label><input class="input" type="number" min="5" name="pollSec" value="${esc(c.pollSec)}"></div>
     <div class="field"><label>ชื่อสวน</label><input class="input" name="gardenName" value="${esc(c.gardenName)}"></div>
     <div class="field"><label>ที่อยู่</label><input class="input" name="gardenAddress" value="${esc(c.gardenAddress)}"></div>
@@ -786,7 +822,7 @@ function pageSettings(view) {
         <li>สร้าง Google Sheet ใหม่ → เมนู <b>ส่วนขยาย › Apps Script</b></li>
         <li>วางโค้ดจากไฟล์ <span class="code">apps-script/Code.gs</span> แล้วบันทึก</li>
         <li>เลือกฟังก์ชัน <span class="code">setup</span> กด <b>เรียกใช้</b> และอนุญาตสิทธิ์</li>
-        <li>ตั้งค่าโปรเจกต์ › Script Properties: <span class="code">GEMINI_API_KEY</span>, <span class="code">APP_TOKEN</span></li>
+        <li>ตั้งค่าโปรเจกต์ › Script Properties: <span class="code">GEMINI_API_KEY</span></li>
         <li><b>การทำให้ใช้งานได้ › เว็บแอป</b> (ดำเนินการในฐานะ: ฉัน, ผู้มีสิทธิ์: ทุกคน)</li>
         <li>คัดลอก URL ที่ลงท้ายด้วย <span class="code">/exec</span> มาวางด้านซ้าย</li>
       </ol>
@@ -820,10 +856,7 @@ function pageSettings(view) {
     try {
       const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping', { redirect: 'follow' }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error);
-      let tokenMsg = '';
-      try { await DS.apiPost('checkToken', { token: form.token.value }, url); tokenMsg = 'รหัสผ่านถูกต้อง ✅'; }
-      catch (e) { tokenMsg = 'รหัสผ่านไม่ถูกต้อง ❌ (อ่านข้อมูลได้ แต่บันทึกไม่ได้)'; }
-      out.innerHTML = `<div class="alert green">${icon('circle-check')}<div><b>เชื่อมต่อสำเร็จ</b><div>${tokenMsg}</div></div></div>`;
+      out.innerHTML = `<div class="alert green">${icon('circle-check')}<div><b>เชื่อมต่อสำเร็จ</b><div>อ่านและบันทึกข้อมูลได้</div></div></div>`;
     } catch (e) {
       out.innerHTML = `<div class="alert red">${icon('circle-x')}<div><b>เชื่อมต่อไม่สำเร็จ</b><div>${esc(e.message)} — ตรวจว่า Deploy เป็น Web app และตั้งผู้มีสิทธิ์เข้าถึงเป็น "ทุกคน"</div></div></div>`;
     }
