@@ -111,7 +111,9 @@ async function analyzeFlow(view, tree, canvas, prev) {
   } catch (e) {
     aiErr = e.message === 'NO_REMOTE' ? 'โหมดตัวอย่าง: ใช้การวิเคราะห์สีใบในเครื่อง (เชื่อม Google Sheet + Gemini เพื่อใช้ AI เต็มรูปแบบ)'
       : String(e.message).startsWith('NO_AI_KEY') ? 'ยังไม่ได้ตั้งค่า GEMINI_API_KEY — ใช้การวิเคราะห์ในเครื่องแทน'
-      : 'AI ออนไลน์ไม่พร้อม (' + e.message + ') — ใช้การวิเคราะห์ในเครื่องแทน';
+      : /suspended|CONSUMER_SUSPENDED|API_KEY_INVALID|API key not valid|403|400/i.test(e.message) ? 'คีย์ Gemini AI ใช้ไม่ได้ (ถูกระงับหรือไม่ถูกต้อง) — ใช้การวิเคราะห์สีใบในเครื่องแทน · ผู้ดูแลต้องสร้างคีย์ใหม่'
+      : e.message === 'TIMEOUT' ? 'AI ตอบช้าเกินไป — ใช้การวิเคราะห์ในเครื่องแทน'
+      : 'AI ออนไลน์ไม่พร้อม — ใช้การวิเคราะห์ในเครื่องแทน';
   }
   const $sl = $('#scanline'); if ($sl) $sl.remove();
   if (!$('#ai-box')) return; // ผู้ใช้เปลี่ยนหน้าไปแล้ว
@@ -160,10 +162,12 @@ async function analyzeFlow(view, tree, canvas, prev) {
       status: statusOf(f.healthScore), issues: JSON.stringify(r.issues), summary: r.summary, advice: r.advice,
       source, note: f.note, createdAt: new Date().toISOString()
     };
-    const btn = e.target.querySelector('button'); btn.disabled = true; btn.innerHTML = '<span class="loader" style="width:26px;height:26px;border-width:4px;margin:0"></span> กำลังอัปโหลด...';
-    await DS.savePhoto(rec, DS.mode === 'demo' ? shrinkForDemo(canvas) : dataUrl).catch(() => { });
-    toast('บันทึกผลตรวจ ' + tree.id + ' เรียบร้อย');
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    // บันทึกในเครื่องทันที แล้วส่งรูปขึ้น Google Drive/Sheet เบื้องหลัง (ไม่ต้องรอ ไม่ค้าง)
+    const up = DS.savePhoto(rec, DS.mode === 'demo' ? shrinkForDemo(canvas) : dataUrl);
+    toast(DS.mode === 'live' ? 'บันทึกผลตรวจ ' + tree.id + ' แล้ว · กำลังส่งรูปขึ้นระบบ...' : 'บันทึกผลตรวจ ' + tree.id + ' เรียบร้อย');
     location.hash = '#/tree/' + encodeURIComponent(tree.id);
+    up.then((r) => { if (r && !r.queued && DS.mode === 'live') toast('ส่งรูป ' + tree.id + ' ขึ้น Google Sheet เรียบร้อย ✅'); }).catch(() => { });
   };
 }
 

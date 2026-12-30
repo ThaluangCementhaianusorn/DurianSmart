@@ -230,7 +230,9 @@ const DS = {
 
   async analyzeRemote(image, context) {
     if (this.mode !== 'live') throw new Error('NO_REMOTE');
-    const res = await this.apiPost('analyze', { image, context });
+    // AI ช้าเกิน 40 วินาที → ใช้การวิเคราะห์ในเครื่องแทน ไม่ให้ค้าง
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), 40000));
+    const res = await Promise.race([this.apiPost('analyze', { image, context }), timeout]);
     return res.result;
   },
 

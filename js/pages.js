@@ -665,7 +665,10 @@ function pageLog(view, params, query) {
       });
     }
     $('#w-save').disabled = true;
-    await DS.upsertMany(items).catch(() => { });
+    // บันทึกในเครื่องทันที ส่งขึ้น Google Sheet เบื้องหลัง (มีรูปก็ไม่ต้องรอ)
+    const up = DS.upsertMany(items).catch(() => { });
+    if (!st.image) await up;
+    else up.then((r) => { if (r && !r.queued && DS.mode === 'live') toast('ส่งรูปขึ้น Google Sheet เรียบร้อย ✅'); });
     const t = ACT_TYPES[rec.type];
     body().innerHTML = `<div class="card done-card fade-in">
       <div class="done-ic">${icon('circle-check')}</div><h2>${editing ? 'แก้ไขเรียบร้อย' : 'บันทึกเรียบร้อย'}</h2>
