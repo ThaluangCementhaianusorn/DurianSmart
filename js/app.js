@@ -1,0 +1,145 @@
+/* ===== DurianSmart – App shell & router ===== */
+const NAV = [
+  { href: '#/', icon: 'house', label: 'หน้าหลัก', match: /^\/?$/ },
+  { href: '#/trees', icon: 'trees', label: 'ต้นไม้', match: /^\/(trees|tree|qr)/ },
+  { href: '#/camera', icon: 'camera', label: 'ถ่าย AI', match: /^\/camera/, cam: true },
+  { href: '#/log', icon: 'notebook-pen', label: 'บันทึก', match: /^\/log/ },
+  { href: '#/reminders', icon: 'bell', label: 'แจ้งเตือน', match: /^\/reminders/, side: true },
+  { href: '#/reports', icon: 'chart-column', label: 'รายงาน', match: /^\/reports/ },
+  { href: '#/settings', icon: 'settings', label: 'ตั้งค่า', match: /^\/settings/, side: true }
+];
+const ROUTES = [
+  [/^\/?$/, pageDashboard, true],
+  [/^\/trees$/, pageTrees, true],
+  [/^\/tree\/(.+)$/, pageTree, true],
+  [/^\/camera(?:\/(.+))?$/, pageCamera, false],
+  [/^\/log$/, pageLog, false],
+  [/^\/reminders$/, pageReminders, true],
+  [/^\/reports$/, pageReports, false],
+  [/^\/settings$/, pageSettings, false],
+  [/^\/qr$/, pageQR, true]
+];
+
+const App = {
+  path: '/', liveSafe: true, _tl: null,
+
+  init() {
+    DS.loadConfig();
+    $('#side-nav').innerHTML = NAV.map((n) => `<a href="${n.href}" data-nav="${n.href}">${icon(n.icon)}<span>${n.label}</span></a>`).join('');
+    $('#bottom-nav').innerHTML = NAV.filter((n) => !n.side).map((n) => n.cam
+      ? `<a href="${n.href}" class="cam" data-nav="${n.href}"><span class="fab">${icon(n.icon)}</span>${n.label}</a>`
+      : `<a href="${n.href}" data-nav="${n.href}">${icon(n.icon)}<span>${n.label}</span></a>`).join('');
+    $('#scan-btn').onclick = () => this.scan();
+    $('#sync-pill').onclick = () => { if (DS.mode === 'live') { DS.poll(); toast('กำลังซิงก์ข้อมูล...', 'info', 1500); } else location.hash = '#/settings'; };
+    window.addEventListener('hashchange', () => this.render());
+    DS.on((type) => {
+      if (type === 'net' || type === 'tick' || type === 'data') this.updateSync();
+      if (type === 'remote' && this.liveSafe && !$('.modal-backdrop')) this.render(true);
+    });
+    this.updateSync();
+    this.render();
+    DS.init().then(() => { this.render(true); this.notifyDue(); });
+    setInterval(() => this.updateSync(), 15000);
+  },
+
+  parse() {
+    const h = location.hash.replace(/^#/, '') || '/';
+    const [path, qs] = h.split('?');
+    return { path, query: Object.fromEntries(new URLSearchParams(qs || '')) };
+  },
+
+  render(soft = false) {
+    const { path, query } = this.parse();
+    const view = $('#view');
+    const keepScroll = soft && path === this.path ? window.scrollY : 0;
+    if (!soft || path !== this.path) { Cam.stop(); }
+    this.stopTimelapse();
+    Charts.clear();
+    this.path = path;
+    let found = false;
+    for (const [re, fn, safe] of ROUTES) {
+      const m = path.match(re);
+      if (m) {
+        found = true; this.liveSafe = safe;
+        try { fn(view, m.slice(1).filter((x) => x !== undefined), query); }
+        catch (e) { console.error(e); view.innerHTML = `<div class="card">${emptyHTML('bug', 'เกิดข้อผิดพลาด', e.message)}</div>`; }
+        break;
+      }
+    }
+    if (!found) view.innerHTML = emptyHTML('map-pin-off', 'ไม่พบหน้านี้') + `<div style="text-align:center"><a class="btn btn-primary" href="#/">กลับหน้าหลัก</a></div>`;
+    $$('[data-nav]').forEach((a) => { const n = NAV.find((x) => x.href === a.dataset.nav); a.classList.toggle('active', n.match.test(path)); });
+    $('#garden-name').textContent = DS.cfg.gardenName || 'DurianSmart';
+    refreshIcons();
+    if (soft) window.scrollTo(0, keepScroll); else window.scrollTo(0, 0);
+  },
+
+  stopTimelapse() {
+    if (this._tl) { clearInterval(this._tl); this._tl = null; }
+    const b = $('#tl-play'); if (b) { b.innerHTML = icon('play'); refreshIcons(); }
+  },
+
+  updateSync() {
+    const pill = $('#sync-pill');
+    const q = DS.queue().length;
+    let cls = DS.net, text;
+    if (DS.mode === 'demo') { cls = 'demo'; text = 'โหมดตัวอย่าง'; }
+    else if (DS.net === 'online') text = 'เรียลไทม์' + (DS.lastSync ? ' · ' + new Date(DS.lastSync).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '');
+    else if (DS.net === 'syncing') text = 'กำลังซิงก์...';
+    else if (DS.net === 'offline') text = 'ออฟไลน์' + (q ? ` · รอส่ง ${q}` : '');
+    else if (DS.net === 'error') text = 'เชื่อมต่อผิดพลาด';
+    else text = 'กำลังเชื่อมต่อ...';
+    pill.className = 'sync-pill ' + cls;
+    pill.innerHTML = `<span class="dot"></span><span>${text}</span>`;
+    const sf = $('#side-foot');
+    if (sf) sf.innerHTML = DS.mode === 'live' ? `ฐานข้อมูล: Google Sheet<br>${DS.data.trees.length} ต้น · ${DS.data.photos.length} ผลตรวจ` : 'โหมดตัวอย่าง<br><a href="#/settings" style="color:var(--gold)">เชื่อมต่อ Google Sheet</a>';
+  },
+
+  async scan() {
+    const m = openModal(`<h2>สแกน QR Code ประจำต้น</h2><div id="qr-reader" style="border-radius:18px;overflow:hidden;background:#000;min-height:280px"></div>
+      <p class="muted mt" style="text-align:center">หันกล้องไปที่ QR ที่ติดเสาหรือสแลนของต้น</p>
+      <div class="field mt"><label>หรือพิมพ์รหัสต้น</label><div class="input-group"><input class="input" id="qr-manual" placeholder="เช่น T-07"><button class="btn btn-primary" id="qr-go">ไป</button></div></div>`,
+      { onClose: () => { if (scanner) scanner.stop().catch(() => { }); } });
+    let scanner = null;
+    const go = (txt) => {
+      const mm = String(txt).match(/#\/tree\/([^?#]+)/);
+      const id = mm ? decodeURIComponent(mm[1]) : String(txt).trim().toUpperCase();
+      if (!Calc.tree(id)) { toast('ไม่พบต้น ' + id, 'warn'); return false; }
+      m.close(); location.hash = '#/tree/' + encodeURIComponent(id); return true;
+    };
+    $('#qr-go', m.el).onclick = () => go($('#qr-manual', m.el).value);
+    $('#qr-manual', m.el).onkeydown = (e) => { if (e.key === 'Enter') go(e.target.value); };
+    try {
+      await loadScript(LIBS.qrScan);
+      if (!$('#qr-reader')) return;
+      scanner = new Html5Qrcode('qr-reader');
+      let done = false;
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, (txt) => {
+        if (done) return; if (go(txt)) { done = true; }
+      });
+    } catch (e) {
+      const r = $('#qr-reader'); if (r) r.innerHTML = `<div class="empty" style="color:#fff">${icon('camera-off')}<b style="color:#fff">เปิดกล้องไม่ได้</b>${esc(e.message || e)}</div>`;
+      refreshIcons();
+    }
+  },
+
+  async notifyDue(force) {
+    const due = Calc.dueReminders(0);
+    if (!due.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const key = 'ds_notified_' + todayStr();
+    if (!force && localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+    const body = due.map((r) => `• ${r.title} (${relDays(r.daysLeft)}) ใช้ ${fmtNum(r.totalNeed, 2)} ${r.unit}`).join('\n');
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) reg.showNotification('DurianSmart: ถึงรอบดูแลสวน', { body, icon: 'assets/icon-192.png', badge: 'assets/icon-192.png', tag: 'ds-due' });
+      else new Notification('DurianSmart: ถึงรอบดูแลสวน', { body, icon: 'assets/icon-192.png' });
+    } catch (e) { }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  App.init();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => { });
+  }
+});

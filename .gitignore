@@ -1,0 +1,8 @@
+# เอกสารต้นฉบับ / ไฟล์ชั่วคราว (ไม่ต้องขึ้น GitHub)
+~$*
+*.docx
+*.pdf
+messageImage_*.jpg
+node_modules/
+.DS_Store
+Thumbs.db
