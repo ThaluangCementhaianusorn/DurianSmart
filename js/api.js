@@ -231,11 +231,19 @@ const DS = {
 
   async analyzeRemote(image, context) {
     if (this.mode !== 'live') throw new Error('NO_REMOTE');
-    // AI ช้าเกิน 40 วินาที → ใช้การวิเคราะห์ในเครื่องแทน ไม่ให้ค้าง
-    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), 40000));
+    // AI ช้าเกิน 75 วินาที (ลองหลายคีย์แล้ว) → ใช้การวิเคราะห์ในเครื่องแทน ไม่ให้ค้าง
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), 75000));
     const res = await Promise.race([this.apiPost('analyze', { image, context }), timeout]);
-    return res.result;
+    return Object.assign({}, res.result, { _model: res.model, _keyNo: res.keyNo, _keyCount: res.keyCount });
   },
+  /* ภาพใบระยะใกล้ → AI เลือกอาการจากรายการ */
+  async analyzeLeafRemote(image, symptoms) {
+    if (this.mode !== 'live') throw new Error('NO_REMOTE');
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), 60000));
+    const res = await Promise.race([this.apiPost('analyzeLeaf', { image, symptoms }), timeout]);
+    return Object.assign({}, res.result, { _model: res.model, _keyNo: res.keyNo });
+  },
+  aiStatus() { return this.apiGet({ action: 'aiStatus' }); },
 
   _saveCache() {
     const strip = Object.assign({}, this.data, { photos: this.data.photos.map((p) => { const { localUrl, ...r } = p; return r; }) });

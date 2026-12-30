@@ -807,6 +807,13 @@ function pageSettings(view) {
     <div id="test-out" class="mt"></div>
   </form>
   <div>
+    <div class="card"><div class="card-title">${icon('sparkles')} คีย์ AI (Gemini) — ใส่ได้หลายคีย์</div>
+      <p class="mb">ทุกภาพที่ถ่ายจะส่งให้ AI วิเคราะห์ ถ้าคีย์ไหนโควตาหมด ระบบสลับไปคีย์ถัดไปให้อัตโนมัติ</p>
+      <ol class="steps"><li>ขอคีย์ฟรีที่ <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (สร้างจากหลายบัญชี/หลายโปรเจกต์ได้)</li>
+        <li>Apps Script › ⚙️ ตั้งค่าโปรเจกต์ › Script Properties › เพิ่ม <span class="code">GEMINI_API_KEYS</span> = <span class="code">คีย์1,คีย์2,คีย์3</span></li>
+        <li>กดปุ่มด้านล่างเพื่อตรวจว่าคีย์ใช้ได้</li></ol>
+      <p class="muted" style="font-size:.85rem">คีย์เก็บไว้ฝั่งเซิร์ฟเวอร์เท่านั้น ไม่อยู่ในหน้าเว็บ (ปลอดภัย ไม่มีใครเห็นคีย์)</p>
+      ${DS.mode === 'live' ? `<button type="button" class="btn btn-primary btn-lg btn-block" id="ai-check">${icon('key-round')} ตรวจสอบคีย์ AI</button><div id="ai-out" class="mt"></div>` : '<div class="alert">ต้องเชื่อมต่อ Google Sheet ก่อน</div>'}</div>
     <div class="card"><div class="card-title">${icon('type')} ขนาดตัวอักษร</div>
       <div class="fs-pick">${[['m', 'ปกติ', 'ก'], ['l', 'ใหญ่', 'ก'], ['xl', 'ใหญ่มาก', 'ก']].map(([k, l, g]) =>
         `<button type="button" class="${(c.fontSize || 'l') === k ? 'on' : ''}" data-font="${k}"><span class="fs-${k}-g">${g}</span>${l}</button>`).join('')}</div></div>
@@ -881,7 +888,20 @@ function pageSettings(view) {
     await DS.reinit();
     App.render();
   };
-  $('#backup').onclick = () => downloadBlob(new Blob([JSON.stringify(DS.data, null, 2)], { type: 'application/json' }), `DurianSmart_backup_${todayStr()}.json`);
+  const ac = $('#ai-check'); if (ac) ac.onclick = async () => {
+    const out = $('#ai-out'); out.innerHTML = '<div class="loader"></div>';
+    try {
+      const r = await DS.aiStatus();
+      if (!Array.isArray(r.keys)) throw new Error('ไม่รู้จักคำสั่ง');
+      const ok = r.keys.filter((k) => k.valid && !k.cooldown).length;
+      out.innerHTML = !r.keys.length ? `<div class="alert red">${icon('circle-x')}<div><b>ยังไม่มีคีย์</b><div>เพิ่ม GEMINI_API_KEYS ใน Script Properties</div></div></div>`
+        : `<div class="alert ${ok ? 'green' : 'red'} mb">${icon(ok ? 'circle-check' : 'circle-x')}<div><b>ใช้งานได้ ${ok} จาก ${r.keys.length} คีย์</b><div class="muted">โมเดล: ${esc(r.models.join(' → '))}</div></div></div>
+          <div class="list">${r.keys.map((k) => `<div class="row-item"><div class="body"><b>คีย์ที่ ${k.no}</b><small>รหัสอ้างอิง ${esc(k.fp)} · ยาว ${k.length} ตัวอักษร</small></div>
+            <div class="end"><b style="color:${!k.valid ? 'var(--bad)' : k.cooldown ? 'var(--warn)' : 'var(--good)'}">${!k.valid ? '❌ ใช้ไม่ได้ (' + k.code + ')' : k.cooldown === '429' ? '⏸ โควตาหมด พักชั่วคราว' : k.cooldown ? '⏸ พักไว้' : '✅ พร้อม'}</b></div></div>`).join('')}</div>`;
+    } catch (e) { out.innerHTML = `<div class="alert red">${icon('circle-x')}<div>${esc(/ไม่รู้จักคำสั่ง|aiStatus/.test(e.message) ? 'ต้องอัปเดตโค้ด Apps Script เป็นเวอร์ชันใหม่ แล้ว Deploy เวอร์ชันใหม่' : e.message)}</div></div>`; }
+    refreshIcons();
+  };
+  $('#backup').onclick =() => downloadBlob(new Blob([JSON.stringify(DS.data, null, 2)], { type: 'application/json' }), `DurianSmart_backup_${todayStr()}.json`);
   const rd = $('#reset-demo'); if (rd) rd.onclick = async () => { if (await confirmBox('รีเซ็ตข้อมูลตัวอย่างทั้งหมด?', 'รีเซ็ต')) { DS.resetDemo(); await DS.reinit(); App.render(); toast('รีเซ็ตแล้ว'); } };
   const sn = $('#sync-now'); if (sn) sn.onclick = async () => { await DS.flushQueue(); await DS.fetchAll(); toast('ซิงก์เรียบร้อย'); App.render(); };
 }

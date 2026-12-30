@@ -260,10 +260,25 @@ const Disease = {
       const out = $('#dz-leaf-out', el); out.innerHTML = '<div class="loader"></div>';
       try {
         const img = await fileToImage(f);
+        const thumb = drawToCanvas(img, 300).toDataURL('image/jpeg', 0.8);
+        // ส่งให้ AI ดูภาพใบก่อน (ถ้าเชื่อมต่อ Sheet) ไม่ได้ค่อยใช้การวิเคราะห์ในเครื่อง
+        if (DS.mode === 'live') {
+          out.innerHTML = `<div class="alert">${icon('sparkles')}<div class="grow"><b>Gemini AI กำลังตรวจภาพใบ...</b></div><div class="loader sm"></div></div>`; refreshIcons();
+          try {
+            const ai = await DS.analyzeLeafRemote(drawToCanvas(img, 1024).toDataURL('image/jpeg', 0.85), SYMPTOM_LABEL);
+            const keys = (ai.symptoms || []).filter((k) => SYMPTOM_LABEL[k]);
+            keys.forEach((k) => { ticked.add(k); auto.add(k); });
+            out.innerHTML = `<div class="dz-leafres"><img src="${esc(thumb)}" alt=""><div>
+              <b>${icon('sparkles')} ผลตรวจใบโดย AI</b>${ai.likely ? `<div><b>${esc(ai.likely)}</b>${num(ai.confidence) ? ` <span class="muted">(มั่นใจ ${fmtNum(ai.confidence)}%)</span>` : ''}</div>` : ''}
+              <div>${esc(ai.findings || '')}</div>
+              <small class="muted">${keys.length ? 'AI เลือกอาการที่พบให้แล้ว (✨) ตรวจทานได้' : 'AI ไม่พบอาการผิดปกติชัดเจน'}</small></div></div>`;
+            paint(); return;
+          } catch (err) { toast('AI ตรวจใบไม่ได้ (' + aiErrorText(err.message) + ') ใช้การตรวจในเครื่องแทน', 'warn', 5000); }
+        }
         const r = this.leafAnalyze(img);
         if (!r.ok) { out.innerHTML = `<div class="alert">${icon('info')}<div>ไม่พบใบไม้ในภาพ ลองถ่ายให้ใบเต็มภาพ</div></div>`; refreshIcons(); return; }
         r.pre.forEach((k) => { ticked.add(k); auto.add(k); });
-        out.innerHTML = `<div class="dz-leafres"><img src="${esc(drawToCanvas(img, 300).toDataURL('image/jpeg', 0.8))}" alt=""><div>
+        out.innerHTML = `<div class="dz-leafres"><img src="${esc(thumb)}" alt=""><div>
           <b>ผลตรวจใบ</b><div>จุดแผล ${r.R.spots} จุด · สีน้ำตาล ${Math.round(r.R.brown * 100)}% (ที่ขอบใบ ${Math.round(r.R.edge * 100)}%) · เหลือง ${Math.round(r.R.yellow * 100)}%${r.R.orange > 0.01 ? ' · พบจุดสีส้ม' : ''}${r.R.white > 0.03 ? ' · พบคราบขาว' : ''}</div>
           <small class="muted">${r.pre.size ? 'ระบบเลือกอาการที่พบให้แล้ว (✨)' : 'ไม่พบจุดแผลชัดเจนบนใบ'}</small></div></div>`;
         paint();

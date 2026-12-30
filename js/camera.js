@@ -210,7 +210,9 @@ function cameraPickTree(view) {
 /* ข้อความผิดพลาดของ AI ที่เข้าใจง่าย */
 function aiErrorText(m) {
   m = String(m || '');
-  if (/NO_AI_KEY/.test(m)) return 'ยังไม่ได้ตั้งค่าคีย์ Gemini (GEMINI_API_KEY) ใน Apps Script';
+  if (/NO_AI_KEY/.test(m)) return 'ยังไม่ได้ตั้งค่าคีย์ Gemini (GEMINI_API_KEYS) ใน Apps Script';
+  if (/AI_ALL_FAILED/.test(m)) return 'ทุกคีย์ AI ใช้ไม่ได้ตอนนี้ (โควตาหมด/คีย์ผิด) — ตรวจที่หน้า ตั้งค่า › คีย์ AI';
+  if (/ไม่รู้จักคำสั่ง/.test(m)) return 'ต้องอัปเดตโค้ด Apps Script เป็นเวอร์ชันใหม่';
   if (/billing|free tier|quota|429|RESOURCE_EXHAUSTED/i.test(m)) return 'โควตา Gemini หมด หรือโปรเจกต์ต้องเปิด billing';
   if (/API key|403|PERMISSION/i.test(m)) return 'คีย์ Gemini ใช้ไม่ได้ (ตรวจคีย์ใน Script Properties)';
   if (/TIMEOUT/.test(m)) return 'AI ตอบช้าเกินไป';
@@ -284,9 +286,11 @@ async function analyzeFlow(view, tree, canvas, opts = {}) {
   // ===== AI ออนไลน์ (ทำงานเบื้องหลัง แสดงผลในเครื่องก่อน แล้วอัปเดตเมื่อ AI ตอบกลับ) =====
   let ai = null;
   const aiS = { st: 'idle', err: '' };
+  // AI เป็นผลหลัก (คะแนน ความเขียว โรค คำแนะนำ) · ระบบในเครื่องใช้สำรองเมื่อ AI ไม่พร้อม
   const aiScore = () => ai && num(ai.healthScore) !== null ? clamp(Math.round(num(ai.healthScore)), 0, 100) : null;
-  const finalScore = () => aiScore() === null ? stats.healthScore : Math.round(aiScore() * 0.6 + stats.healthScore * 0.4);
-  const useAiSize = () => ai && est.method === 'age' && ai.isDurian !== false;
+  const finalScore = () => aiScore() === null ? stats.healthScore : aiScore();
+  const finalGreen = () => ai && num(ai.greenness) !== null ? clamp(Math.round(num(ai.greenness)), 0, 100) : stats.greenness;
+  const useAiSize = () => ai && est.method !== 'ref' && est.method !== 'dist' && ai.isDurian !== false;
   const finalHeight = () => useAiSize() && num(ai.heightCm) ? Math.round(num(ai.heightCm) / 5) * 5 : est.height;
   const finalCanopy = () => useAiSize() && num(ai.canopyCm) ? Math.round(num(ai.canopyCm) / 5) * 5 : est.canopy;
   const aiContext = () => ({
@@ -300,17 +304,13 @@ async function analyzeFlow(view, tree, canvas, opts = {}) {
   });
   const runAI = async (force) => {
     if (DS.mode !== 'live') { aiS.st = 'off'; aiS.err = 'NO_REMOTE'; return refresh(); }
-    const off = +localStorage.getItem('ds_ai_off') || 0;
-    if (!force && Date.now() - off < 6 * 3600e3) { aiS.st = 'off'; aiS.err = localStorage.getItem('ds_ai_err') || ''; return refresh(); }
+    // ทุกครั้งที่ถ่าย ส่งให้ AI วิเคราะห์ (เซิร์ฟเวอร์สลับคีย์ให้อัตโนมัติเมื่อคีย์ใดโควตาหมด)
     aiS.st = 'loading'; refresh();
     try {
       ai = await DS.analyzeRemote(dataUrl, aiContext());
-      aiS.st = 'done'; localStorage.removeItem('ds_ai_off'); localStorage.removeItem('ds_ai_err');
+      aiS.st = 'done';
       if (ai && ai.isDurian === false) toast('AI: ภาพนี้อาจไม่ใช่ต้นทุเรียน ตรวจสอบภาพอีกครั้ง', 'warn', 5000);
-    } catch (e) {
-      aiS.st = 'error'; aiS.err = e.message;
-      if (/NO_AI_KEY|free tier|billing|suspended|API key|403|400|quota|429/i.test(e.message)) { localStorage.setItem('ds_ai_off', Date.now()); localStorage.setItem('ds_ai_err', e.message); }
-    }
+    } catch (e) { aiS.st = 'error'; aiS.err = e.message; }
     if (!$('#ai-box')) return;
     fill(); refresh();
   };
@@ -327,9 +327,9 @@ async function analyzeFlow(view, tree, canvas, opts = {}) {
   };
 
   const aiBanner = () => {
-    if (aiS.st === 'loading') return `<div class="alert mb ai-live">${icon('sparkles')}<div class="grow"><b>Gemini AI กำลังวิเคราะห์เพิ่มเติม...</b><div class="muted">ผลด้านล่างมาจากการวัดในเครื่อง จะอัปเดตอัตโนมัติเมื่อ AI ตอบกลับ</div></div><div class="loader sm"></div></div>`;
-    if (aiS.st === 'done') return `<div class="alert green mb">${icon('sparkles')}<div class="grow"><b>วิเคราะห์ด้วย Gemini AI + การวัดในเครื่อง</b><div>คะแนนรวม = AI ${fmtNum(aiScore())} (60%) + วัดจากภาพ ${stats.healthScore} (40%)</div></div><button type="button" class="btn btn-sm btn-ghost" id="ai-retry">${icon('refresh-cw')} วิเคราะห์ซ้ำ</button></div>`;
-    return `<div class="alert mb">${icon('scan-eye')}<div class="grow"><b>วิเคราะห์ด้วยระบบในเครื่อง</b>${aiS.err ? `<div class="muted">AI ออนไลน์ไม่พร้อม: ${esc(aiErrorText(aiS.err))}</div>` : ''}</div>${DS.mode === 'live' ? `<button type="button" class="btn btn-sm btn-soft" id="ai-retry">${icon('sparkles')} ลองใช้ AI</button>` : ''}</div>`;
+    if (aiS.st === 'loading') return `<div class="alert mb ai-live">${icon('sparkles')}<div class="grow"><b>Gemini AI กำลังวิเคราะห์ภาพ...</b><div class="muted">ระหว่างรอแสดงค่าเบื้องต้นจากเครื่อง จะเปลี่ยนเป็นผล AI อัตโนมัติ</div></div><div class="loader sm"></div></div>`;
+    if (aiS.st === 'done') return `<div class="alert green mb">${icon('sparkles')}<div class="grow"><b>วิเคราะห์โดย Gemini AI</b><div class="muted">${esc(ai._model || '')}${ai._keyCount > 1 ? ` · คีย์ที่ ${ai._keyNo}/${ai._keyCount}` : ''}${ai.growthStage ? ' · ระยะ: ' + esc(ai.growthStage) : ''}${ai.photoQuality && !/^ดี/.test(ai.photoQuality) ? ' · ภาพ: ' + esc(ai.photoQuality) : ''}</div></div><button type="button" class="btn btn-sm btn-ghost" id="ai-retry">${icon('refresh-cw')} วิเคราะห์ซ้ำ</button></div>`;
+    return `<div class="alert ${DS.mode === 'live' ? 'red' : ''} mb">${icon('scan-eye')}<div class="grow"><b>AI ไม่พร้อม — ใช้ผลวิเคราะห์ในเครื่องแทน</b>${aiS.err ? `<div>${esc(aiErrorText(aiS.err))}</div>` : ''}</div>${DS.mode === 'live' ? `<button type="button" class="btn btn-sm btn-soft" id="ai-retry">${icon('sparkles')} ลอง AI อีกครั้ง</button>` : ''}</div>`;
   };
   const resultHTML = () => {
     const score = finalScore();
@@ -348,7 +348,7 @@ async function analyzeFlow(view, tree, canvas, opts = {}) {
     <div class="grid mt" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
       <div class="metric"><div class="l">สูง</div><div class="v">${fmtNum(finalHeight())}<small> ซม.</small></div></div>
       <div class="metric"><div class="l">ทรงพุ่ม</div><div class="v">${fmtNum(finalCanopy())}<small> ซม.</small></div></div>
-      <div class="metric"><div class="l">ใบเขียว</div><div class="v">${stats.greenness}<small> %</small></div></div>
+      <div class="metric"><div class="l">ใบเขียว</div><div class="v">${finalGreen()}<small> %</small></div></div>
     </div>
     <p class="muted" style="font-size:.85rem;margin-top:6px">${icon('ruler')} ${esc({ ref: 'วัดจากวัตถุอ้างอิง', dist: 'วัดจากระยะห่าง ' + fmtNum(cal.dist, 1) + ' ม.', compare: 'เทียบกับภาพครั้งก่อน', age: useAiSize() ? 'ประมาณโดย AI' : 'ประมาณจากอายุต้น' }[est.method])} · ${esc(useAiSize() ? 'ประมาณคร่าวๆ' : est.acc)}</p>
     ${issues.length ? `<div class="dx-issues">${issues.map((i) => `<span class="dx-chip ${esc(i.severity || 'medium')}">${esc(i.name)}${num(i.confidence) ? ` · ${fmtNum(i.confidence)}%` : ''}</span>`).join('')}</div>` : ''}
@@ -410,7 +410,7 @@ async function analyzeFlow(view, tree, canvas, opts = {}) {
   const fill = () => {
     if (!dirty.height) form.height.value = finalHeight() ?? '';
     if (!dirty.canopy) form.canopy.value = finalCanopy() ?? '';
-    if (!dirty.greenness) form.greenness.value = stats.greenness;
+    if (!dirty.greenness) form.greenness.value = finalGreen();
     if (!dirty.healthScore) form.healthScore.value = finalScore();
   };
   const live = () => {
