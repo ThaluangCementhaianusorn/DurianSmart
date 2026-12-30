@@ -115,17 +115,18 @@ const Weather = {
         <div class="wx-label">${label}</div>
         <div class="muted">รู้สึกเหมือน ${fmtNum(c.apparent_temperature)}° · ความชื้น ${fmtNum(c.relative_humidity_2m)}% · ลม ${fmtNum(c.wind_speed_10m)} กม./ชม.</div></div>
     </div>
-    <div class="wx-days">${days.join('')}</div>
+    <div class="wx-extra"><div class="wx-days">${days.join('')}</div></div>
     <div class="water-box ${a.level}">
       <div class="flex"><div class="water-ic">${icon(lv[0])}</div>
         <div class="grow"><div class="water-title">${esc(a.title)}</div><div>${esc(a.sub)}</div></div></div>
-      ${compact ? '' : `<ul class="water-tips">${a.tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-      <div class="muted" style="font-size:.85rem">คำนวณจากการระเหยน้ำวันนี้ ${fmtNum(a.et0, 1)} มม. × ทรงพุ่มเฉลี่ย ${fmtNum(a.canopy)} ซม.</div>`}
+      ${compact ? '' : `<div class="wx-extra"><ul class="water-tips">${a.tips.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="muted" style="font-size:.85rem">คำนวณจากการระเหยน้ำวันนี้ ${fmtNum(a.et0, 1)} มม. × ทรงพุ่มเฉลี่ย ${fmtNum(a.canopy)} ซม.</div></div>`}
       ${a.level !== 'skip' ? `<a class="btn btn-primary btn-lg btn-block mt" href="#/log?type=water&amount=${a.liters}&product=${encodeURIComponent('น้ำ')}">${icon('notebook-pen')} บันทึกว่ารดน้ำแล้ว</a>` : ''}
     </div>
-    <div class="flex between wrap mt muted" style="font-size:.88rem">
+    <div class="wx-extra"><div class="flex between wrap mt muted" style="font-size:.88rem">
       <span>${icon('map-pin')} ${esc(p.name)}</span>
-      <a href="#/settings" class="btn btn-sm btn-ghost">${icon('locate')} ${p.set ? 'เปลี่ยนตำแหน่ง' : 'ตั้งตำแหน่งสวน'}</a></div>`;
+      <a href="#/settings" class="btn btn-sm btn-ghost">${icon('locate')} ${p.set ? 'เปลี่ยนตำแหน่ง' : 'ตั้งตำแหน่งสวน'}</a></div></div>
+    <button type="button" class="btn btn-sm btn-ghost btn-block wx-toggle mt" onclick="this.closest('#wx-box').classList.toggle('wx-open');this.textContent=this.closest('#wx-box').classList.contains('wx-open')?'ย่อ ▲':'ดูพยากรณ์ 5 วัน / วิธีให้น้ำ ▼'">ดูพยากรณ์ 5 วัน / วิธีให้น้ำ ▼</button>`;
   },
 
   async mount(el) {

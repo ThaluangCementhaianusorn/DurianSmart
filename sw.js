@@ -1,5 +1,5 @@
 /* DurianSmart service worker – ใช้งานแบบออฟไลน์ในสวน */
-const CACHE = 'duriansmart-v15';
+const CACHE = 'duriansmart-v16';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/config.js', './js/utils.js', './js/demo.js', './js/api.js', './js/weather.js', './js/pages.js', './js/vision.js', './js/diseases.js', './js/camera.js', './js/reports.js', './js/expenses.js', './js/app.js',
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin === location.origin) {
     // ไฟล์ของแอป: ใช้เครือข่ายก่อน (ได้เวอร์ชันล่าสุด) ถ้าไม่มีสัญญาณใช้แคช
-    e.respondWith(fetch(req).then((res) => { if (res.ok) put(req, res); return res; })
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) put(req, res); return res; })
       .catch(() => caches.match(req).then((r) => r || caches.match('./index.html'))));
     return;
   }

@@ -850,3 +850,10 @@ label.btn { cursor: pointer; }
   .gm-row { padding: 6px; gap: 6px; } .gm-trees { gap: 5px; }
   .gm-crown { border-width: 3px; } .gm-crown b { font-size: .9rem; }
 }
+/* มือถือ: การ์ดอากาศแบบย่อ ให้แผนผังสวนขึ้นมาใกล้ด้านบน */
+.wx-toggle { display: none; }
+@media (max-width: 719px) {
+  #wx-box:not(.wx-open) .wx-extra { display: none; }
+  .wx-toggle { display: flex; }
+  #wx-box .wx-big { font-size: 2.6rem; }
+}
