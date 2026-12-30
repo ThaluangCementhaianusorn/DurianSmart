@@ -61,12 +61,12 @@ function statusOf(score) {
 }
 
 const ACT_TYPES = {
-  fertilizer: { label: 'ใส่ปุ๋ย', icon: 'sprout', color: '#16a34a' },
-  spray: { label: 'ฉีดพ่น / ไตรโคเดอร์มา', icon: 'spray-can', color: '#0891b2' },
-  water: { label: 'รดน้ำ', icon: 'droplets', color: '#2563eb' },
-  prune: { label: 'ตัดแต่งกิ่ง', icon: 'scissors', color: '#7c3aed' },
-  treat: { label: 'รักษาโรค / แมลง', icon: 'stethoscope', color: '#dc2626' },
-  other: { label: 'อื่นๆ', icon: 'clipboard-list', color: '#64748b' }
+  fertilizer: { label: 'ใส่ปุ๋ย', short: 'ใส่ปุ๋ย', hint: 'ปุ๋ยเคมี / อินทรีย์', icon: 'sprout', color: '#16a34a' },
+  spray: { label: 'ฉีดพ่น / ไตรโคเดอร์มา', short: 'ฉีดพ่น', hint: 'ไตรโคฯ / ฮอร์โมน', icon: 'spray-can', color: '#0891b2' },
+  water: { label: 'รดน้ำ', short: 'รดน้ำ', hint: 'ให้น้ำต้น', icon: 'droplets', color: '#2563eb' },
+  prune: { label: 'ตัดแต่งกิ่ง', short: 'ตัดแต่งกิ่ง', hint: 'กิ่งแห้ง / จัดทรง', icon: 'scissors', color: '#7c3aed' },
+  treat: { label: 'รักษาโรค / แมลง', short: 'รักษาโรค', hint: 'ยา / กำจัดแมลง', icon: 'stethoscope', color: '#dc2626' },
+  other: { label: 'อื่นๆ', short: 'อื่นๆ', hint: 'งานอื่น', icon: 'clipboard-list', color: '#64748b' }
 };
 const PRODUCT_PRESETS = {
   fertilizer: ['ปุ๋ยสูตร 15-15-15', 'ปุ๋ยอินทรีย์', 'ปุ๋ยสูตร 8-24-24', 'ปุ๋ยสูตร 13-13-21', 'ปุ๋ยสูตร 46-0-0', 'ปุ๋ยคอก'],

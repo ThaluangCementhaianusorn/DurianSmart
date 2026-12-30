@@ -24,9 +24,23 @@ const TEXT_COLS = ['id', 'date', 'plantDate', 'lastDone', 'treeIds', 'treeId', '
 const PHOTO_ROOT_NAME = 'DurianSmart_Photos';
 
 /* ====================== HTTP ====================== */
+/* ติดตั้งอัตโนมัติครั้งแรก (ไม่ต้องกดรัน setup เอง) */
+function ensureSetup() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SETUP_DONE')) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (props.getProperty('SETUP_DONE')) return;
+    setup();
+    props.setProperty('SETUP_DONE', new Date().toISOString());
+  } finally { lock.releaseLock(); }
+}
+
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
+    ensureSetup();
     switch (p.action) {
       case 'version': return json({ ok: true, version: getVersion() });
       case 'all': return json(Object.assign({ ok: true, version: getVersion() }, readAllData()));
@@ -46,6 +60,7 @@ function doPost(e) {
     return json({ ok: false, error: 'รูปแบบข้อมูลไม่ถูกต้อง' });
   }
   try {
+    ensureSetup();
     checkToken(body.token);
     const action = body.action;
     if (action === 'analyze') return json(Object.assign({ ok: true }, analyzeImage(body)));

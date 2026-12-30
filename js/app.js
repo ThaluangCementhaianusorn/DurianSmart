@@ -23,8 +23,36 @@ const ROUTES = [
 const App = {
   path: '/', liveSafe: true, _tl: null,
 
+  installEvt: null,
+  isStandalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; },
+  isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+  installCardHTML() {
+    if (this.isStandalone() || localStorage.getItem('ds_install_hide') === todayStr()) return '';
+    return `<div class="install-card mt fade-in"><img src="assets/icon-192.png" alt="">
+      <div class="grow"><b>ติดตั้งแอปลงมือถือ</b><div>เปิดใช้ได้จากหน้าจอโทรศัพท์ เหมือนแอปทั่วไป</div></div>
+      <button class="btn btn-gold btn-lg" onclick="App.install()">${icon('download')} ติดตั้ง</button>
+      <button class="icon-btn" style="background:transparent;color:inherit" title="ซ่อน" onclick="localStorage.setItem('ds_install_hide','${todayStr()}');this.parentElement.remove()">${icon('x')}</button></div>`;
+  },
+  async install() {
+    if (this.installEvt) {
+      this.installEvt.prompt();
+      const r = await this.installEvt.userChoice;
+      if (r.outcome === 'accepted') { toast('กำลังติดตั้งแอป...'); this.installEvt = null; }
+      return;
+    }
+    const ios = this.isIOS();
+    openModal(`<h2>วิธีติดตั้งแอปลงมือถือ</h2>
+      ${ios ? `<ol class="steps big-steps"><li>เปิดเว็บนี้ด้วย <b>Safari</b></li><li>แตะปุ่ม <b>แชร์</b> ${icon('share')} ด้านล่างจอ</li><li>เลื่อนแล้วแตะ <b>"เพิ่มไปยังหน้าจอโฮม"</b> ${icon('square-plus')}</li><li>แตะ <b>"เพิ่ม"</b> มุมขวาบน</li></ol>`
+      : `<ol class="steps big-steps"><li>เปิดเว็บนี้ด้วย <b>Google Chrome</b></li><li>แตะปุ่ม <b>⋮</b> (สามจุด) มุมขวาบน</li><li>แตะ <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มลงในหน้าจอหลัก"</b></li><li>แตะ <b>"ติดตั้ง"</b></li></ol>`}
+      <div class="alert green mt">${icon('smartphone')}<div>เสร็จแล้วจะมีไอคอน <b>ทุเรียนสมาร์ท</b> บนหน้าจอโทรศัพท์</div></div>`);
+  },
+  applyFont() { document.documentElement.dataset.fs = DS.cfg.fontSize || 'l'; },
+
   init() {
     DS.loadConfig();
+    this.applyFont();
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
+    window.addEventListener('appinstalled', () => { toast('ติดตั้งแอปเรียบร้อย'); $$('.install-card').forEach((x) => x.remove()); });
     $('#side-nav').innerHTML = NAV.map((n) => `<a href="${n.href}" data-nav="${n.href}">${icon(n.icon)}<span>${n.label}</span></a>`).join('');
     $('#bottom-nav').innerHTML = NAV.filter((n) => !n.side).map((n) => n.cam
       ? `<a href="${n.href}" class="cam" data-nav="${n.href}"><span class="fab">${icon(n.icon)}</span>${n.label}</a>`

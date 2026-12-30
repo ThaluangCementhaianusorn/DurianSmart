@@ -43,7 +43,7 @@ function actRow(a, showDelete = false) {
       <small>${fmtDate(a.date)} · ${esc(who)} ${amt ? '· ' + amt : ''}</small>
       ${a.note ? `<small>📝 ${esc(a.note)}</small>` : ''}</div>
     <div class="end">${num(a.cost) ? `<b>${fmtNum(a.cost)}</b><small class="muted">บาท</small>` : ''}
-      ${showDelete ? `<button class="btn btn-sm btn-ghost" data-del-act="${esc(a.id)}" aria-label="ลบ">${icon('trash-2')}</button>` : ''}</div>
+      ${showDelete ? `<a class="btn btn-sm btn-soft" href="#/log?edit=${encodeURIComponent(a.id)}" aria-label="แก้ไข">${icon("pencil")}</a> <button class="btn btn-sm btn-ghost" data-del-act="${esc(a.id)}" aria-label="ลบ">${icon('trash-2')}</button>` : ''}</div>
   </div>`;
 }
 function bindDeleteActivity(root, after) {
@@ -83,41 +83,49 @@ function pageDashboard(view) {
   const acts = Calc.activities().slice(0, 5);
   const hr = new Date().getHours();
   const greet = hr < 12 ? 'สวัสดีตอนเช้า' : hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+  let sel = localStorage.getItem('ds_dash_tree');
+  if (!Calc.tree(sel)) sel = (watch[0] && watch[0].t.id) || (trees[0] && trees[0].id);
 
   view.innerHTML = `
   <div class="hero fade-in">
     <div class="flex between wrap">
-      <div><p>${greet} 🌤️ ${fmtDate(todayStr(), true)}</p>
+      <div><p>${greet} · ${fmtDate(todayStr(), true)}</p>
         <h1>${esc(DS.cfg.gardenName)}</h1>
-        <p>${esc(DS.cfg.gardenAddress || '')} · ทุเรียนทั้งหมด ${trees.length} ต้น</p></div>
-      <div style="text-align:right"><div class="score-big">${avg === null ? '-' : fmtNum(avg)}</div><p>คะแนนสุขภาพเฉลี่ยทั้งสวน</p></div>
+        <p>${esc(DS.cfg.gardenAddress || '')} · ทุเรียน ${trees.length} ต้น</p></div>
+      <div style="text-align:right"><div class="score-big">${avg === null ? '-' : fmtNum(avg)}</div><p>คะแนนสุขภาพเฉลี่ย</p></div>
     </div>
     <div class="hero-row">
-      <a class="btn btn-gold btn-lg" href="#/camera">${icon('camera')} ถ่ายรูป + AI ตรวจ</a>
+      <a class="btn btn-gold btn-lg" href="#/camera">${icon('camera')} ถ่ายรูปตรวจต้น</a>
       <a class="btn btn-ghost btn-lg" href="#/log">${icon('notebook-pen')} บันทึกการดูแล</a>
     </div>
   </div>
+  ${App.installCardHTML()}
 
   <div class="grid g4 mt">
-    <a class="stat total" href="#/trees">
-      <div class="stat-ic">${icon('trees')}</div><div class="v">${trees.length}</div><div class="l">ต้นทั้งหมด</div></a>
-    <a class="stat good" href="#/trees?status=good">
-      <div class="stat-ic">${icon('heart-pulse')}</div><div class="v">${c.good}</div><div class="l">สมบูรณ์ดี</div></a>
-    <a class="stat warn" href="#/trees?status=warn">
-      <div class="stat-ic">${icon('eye')}</div><div class="v">${c.warn}</div><div class="l">เฝ้าระวัง</div></a>
-    <a class="stat bad" href="#/trees?status=bad">
-      <div class="stat-ic">${icon('siren')}</div><div class="v">${c.bad}</div><div class="l">ต้องดูแลด่วน</div></a>
+    <a class="stat total" href="#/trees"><div class="stat-ic">${icon('trees')}</div><div class="v">${trees.length}</div><div class="l">ต้นทั้งหมด</div></a>
+    <a class="stat good" href="#/trees?status=good"><div class="stat-ic">${icon('heart-pulse')}</div><div class="v">${c.good}</div><div class="l">สมบูรณ์ดี</div></a>
+    <a class="stat warn" href="#/trees?status=warn"><div class="stat-ic">${icon('eye')}</div><div class="v">${c.warn}</div><div class="l">เฝ้าระวัง</div></a>
+    <a class="stat bad" href="#/trees?status=bad"><div class="stat-ic">${icon('siren')}</div><div class="v">${c.bad}</div><div class="l">ดูแลด่วน</div></a>
   </div>
 
   ${due.length ? `<div class="section-title"><h2>${icon('bell-ring')} งานที่ต้องทำ</h2><a href="#/reminders" class="btn btn-sm btn-soft">ดูทั้งหมด</a></div>
   <div class="list">${due.map((r) => `<a class="alert ${r.daysLeft < 0 ? 'red' : ''}" href="#/reminders" style="text-decoration:none;color:inherit">
     ${icon(ACT_TYPES[r.type]?.icon || 'bell')}
-    <div class="grow"><b style="font-size:1.1rem">${esc(r.title)}</b><div>${relDays(r.daysLeft)} · ใช้ ${esc(r.product)} รวม <b>${fmtNum(r.totalNeed, 2)} ${esc(r.unit)}</b> (${r.nTrees} ต้น)</div></div></a>`).join('')}</div>` : ''}
+    <div class="grow"><b style="font-size:1.1rem">${esc(r.title)}</b><div>${relDays(r.daysLeft)} · ใช้รวม <b>${fmtNum(r.totalNeed, 2)} ${esc(r.unit)}</b> (${r.nTrees} ต้น)</div></div></a>`).join('')}</div>` : ''}
 
   <div class="grid g2 mt2">
-    <div class="card"><div class="card-title">${icon('map')} แผนผังสวน (แตะที่ต้นเพื่อดูรายละเอียด)</div>${mapHTML(trees)}</div>
-    <div class="card"><div class="card-title">${icon('chart-line')} การเติบโตเฉลี่ยทั้งสวน (12 เดือน)</div>
-      <div class="chart-box"><canvas id="ch-growth"></canvas></div></div>
+    <div class="card"><div class="card-title">${icon('cloud-sun')} อากาศวันนี้ & การให้น้ำ</div><div id="wx-box"><div class="loader"></div></div></div>
+    <div class="card"><div class="card-title">${icon('search')} ดูข้อมูลรายต้น</div>
+      <select class="input input-xl" id="dash-tree">${trees.map((t) => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.id)} · ${esc(t.name)} · ${STATUS[Calc.statusOfTree(t.id)].label}</option>`).join('')}</select>
+      <div id="dash-tree-body" class="mt"></div></div>
+  </div>
+
+  <div class="section-title"><h2>${icon('wallet')} สรุปค่าใช้จ่าย</h2><a href="#/reports?kind=year" class="btn btn-sm btn-soft">รายงานเต็ม</a></div>
+  <div class="card">${expenseHTML()}</div>
+
+  <div class="grid g2 mt2">
+    <div class="card"><div class="card-title">${icon('map')} แผนผังสวน (แตะที่ต้น)</div>${mapHTML(trees)}</div>
+    <div class="card"><div class="card-title">${icon('chart-line')} การเติบโตเฉลี่ย 12 เดือน</div><div class="chart-box"><canvas id="ch-growth"></canvas></div></div>
   </div>
 
   ${watch.length ? `<div class="section-title"><h2>${icon('triangle-alert')} ต้นที่ต้องเฝ้าระวัง</h2></div>
@@ -125,18 +133,17 @@ function pageDashboard(view) {
     const iss = Calc.issuesOf(p);
     return `<a class="row-item" href="#/tree/${esc(t.id)}">
       <div class="ic" style="background:${STATUS[st].bg};color:${STATUS[st].color}"><b style="font-family:var(--font-head)">${esc(String(t.id).replace('T-', ''))}</b></div>
-      <div class="body"><b>${esc(t.id)} · ${esc(t.name)}</b><small>${iss.length ? esc(iss.map((i) => i.name).join(', ')) : esc(p.summary || '')}</small><small>ตรวจล่าสุด ${fmtDate(p.date)}</small></div>
-      <div class="end">${badge(st)}<div class="big-num" style="color:${STATUS[st].color}">${fmtNum(p.healthScore)}</div></div></a>`;
+      <div class="body"><b>${esc(t.id)} · ${esc(t.name)}</b><small>${iss.length ? esc(iss.map((i) => i.name).join(', ')) : esc(p.summary || '')}</small></div>
+      <div class="end"><div class="big-num" style="color:${STATUS[st].color}">${fmtNum(p.healthScore)}</div></div></a>`;
   }).join('')}</div>` : ''}
 
-  <div class="section-title"><h2>${icon('images')} รูปล่าสุดทุกต้น</h2><a class="btn btn-sm btn-soft" href="#/trees">ดูทุกต้น</a></div>
-  <div class="photo-grid">${trees.map((t) => {
-    const p = Calc.latestPhotoWithImage(t.id) || Calc.latest(t.id); const st = Calc.statusOfTree(t.id);
-    return `<a href="#/tree/${esc(t.id)}">${thumbHTML(p, t.id)}<span class="tag">${esc(t.id)}</span><span class="sd" style="background:${STATUS[st].color}"></span></a>`;
-  }).join('')}</div>
-
-  <div class="section-title"><h2>${icon('history')} กิจกรรมล่าสุด</h2><a class="btn btn-sm btn-soft" href="#/log">บันทึกใหม่</a></div>
+  <div class="section-title"><h2>${icon('history')} กิจกรรมล่าสุด</h2><a class="btn btn-sm btn-soft" href="#/log?tab=hist">ดู / แก้ไข</a></div>
   <div class="list">${acts.length ? acts.map((a) => actRow(a)).join('') : emptyHTML('notebook-pen', 'ยังไม่มีบันทึกกิจกรรม')}</div>`;
+
+  const showTree = (id) => { localStorage.setItem('ds_dash_tree', id); $('#dash-tree-body').innerHTML = dashTreeHTML(id); refreshIcons(); };
+  $('#dash-tree').onchange = (e) => showTree(e.target.value);
+  if (sel) showTree(sel);
+  Weather.mount($('#wx-box'));
 
   const months = last12Months();
   Charts.make($('#ch-growth'), {
@@ -145,11 +152,84 @@ function pageDashboard(view) {
       labels: months.map((m) => m.label),
       datasets: [
         { label: 'ความสูงเฉลี่ย (ซม.)', data: months.map((m) => Calc.avgAsOf('height', m.end)), borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.12)', fill: true, tension: .35, borderWidth: 3, pointRadius: 4, yAxisID: 'y' },
-        { label: 'คะแนนสุขภาพเฉลี่ย', data: months.map((m) => Calc.avgAsOf('healthScore', m.end)), borderColor: '#f5b700', backgroundColor: '#f5b700', tension: .35, borderWidth: 3, pointRadius: 4, yAxisID: 'y1' }
+        { label: 'คะแนนสุขภาพ', data: months.map((m) => Calc.avgAsOf('healthScore', m.end)), borderColor: '#f5b700', backgroundColor: '#f5b700', tension: .35, borderWidth: 3, pointRadius: 4, yAxisID: 'y1' }
       ]
     },
     options: { interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom' } },
       scales: { y: { title: { display: true, text: 'ซม.' } }, y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false } } } }
+  });
+  expenseCharts();
+}
+
+function dashTreeHTML(id) {
+  const t = Calc.tree(id); if (!t) return '';
+  const p = Calc.latest(id), pi = Calc.latestPhotoWithImage(id) || p, st = statusOf(p && p.healthScore);
+  const acts = Calc.activitiesOf(id).slice(0, 3);
+  const cost = Calc.costOfTree(id);
+  return `<div class="dash-tree">
+    <a class="dash-tree-photo" href="#/tree/${esc(id)}">${thumbHTML(pi, id)}${badge(st)}</a>
+    <div class="flex between mt"><div><div class="tid" style="font-size:1.7rem">${esc(id)}</div><div class="muted">${esc(t.variety)} · อายุ ${treeAge(t.plantDate)}</div></div>
+      <div style="text-align:right"><div class="big-num" style="color:${STATUS[st].color}">${p ? fmtNum(p.healthScore) : '-'}</div><small class="muted">คะแนน</small></div></div>
+    <div class="grid mt" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+      <div class="metric"><div class="l">สูง</div><div class="v">${p ? fmtNum(p.height) : '-'}<small> ซม.</small></div></div>
+      <div class="metric"><div class="l">ทรงพุ่ม</div><div class="v">${p ? fmtNum(p.canopy) : '-'}<small> ซม.</small></div></div>
+      <div class="metric"><div class="l">ต้นทุน</div><div class="v">${fmtNum(cost.total)}<small> ฿</small></div></div>
+    </div>
+    <p class="muted mt">ตรวจล่าสุด: ${p ? fmtDate(p.date, true) : 'ยังไม่เคยตรวจ'}</p>
+    ${acts.length ? `<div class="mt"><b>ดูแลล่าสุด</b>${acts.map((a) => `<div class="mini-act">${icon(ACT_TYPES[a.type]?.icon || 'circle')} ${fmtDate(a.date)} · ${esc(a.product)}</div>`).join('')}</div>` : ''}
+    <div class="btn-row mt"><a class="btn btn-primary" href="#/tree/${esc(id)}">${icon('eye')} ดูทั้งหมด</a>
+      <a class="btn btn-gold" href="#/camera/${esc(id)}">${icon('camera')} ถ่ายรูป</a>
+      <a class="btn btn-ghost" href="#/log?tree=${esc(id)}">${icon('notebook-pen')} บันทึก</a></div>
+  </div>`;
+}
+
+function expenseData() {
+  const now = parseDate(todayStr()), y = now.getFullYear(), m = now.getMonth();
+  const inRange = (a, f, t) => a.date >= f && a.date <= t;
+  const acts = DS.data.activities;
+  const sumCost = (arr) => arr.reduce((s, a) => s + (num(a.cost) || 0), 0);
+  const month = sumCost(acts.filter((a) => inRange(a, monthStart(y, m), monthEnd(y, m))));
+  const pm = new Date(y, m - 1, 1);
+  const prevMonth = sumCost(acts.filter((a) => inRange(a, monthStart(pm.getFullYear(), pm.getMonth()), monthEnd(pm.getFullYear(), pm.getMonth()))));
+  const yearActs = acts.filter((a) => inRange(a, `${y}-01-01`, `${y}-12-31`));
+  const year = sumCost(yearActs);
+  const seedlings = Calc.trees().reduce((s, t) => s + (num(t.price) || 0), 0);
+  const allCare = sumCost(acts);
+  const n = Calc.trees().length || 1;
+  const byType = {};
+  yearActs.forEach((a) => { byType[a.type] = (byType[a.type] || 0) + (num(a.cost) || 0); });
+  const last6 = [];
+  for (let i = 5; i >= 0; i--) { const d = new Date(y, m - i, 1); last6.push({ label: TH_MONTHS[d.getMonth()], v: sumCost(acts.filter((a) => inRange(a, monthStart(d.getFullYear(), d.getMonth()), monthEnd(d.getFullYear(), d.getMonth())))) }); }
+  return { month, prevMonth, year, seedlings, allCare, total: seedlings + allCare, perTree: (seedlings + allCare) / n, byType, last6, y };
+}
+function expenseHTML() {
+  const e = expenseData();
+  const diff = e.month - e.prevMonth;
+  return `<div class="grid g4">
+    <div class="metric"><div class="l">${icon('calendar-days')} เดือนนี้</div><div class="v">${fmtNum(e.month)}<small> บาท</small></div>
+      ${e.prevMonth || e.month ? `<div class="d ${diff > 0 ? 'down' : 'up'}">${diff > 0 ? '▲' : '▼'} ${fmtNum(Math.abs(diff))} จากเดือนก่อน</div>` : ''}</div>
+    <div class="metric"><div class="l">${icon('calendar-range')} ปีนี้</div><div class="v">${fmtNum(e.year)}<small> บาท</small></div></div>
+    <div class="metric"><div class="l">${icon('coins')} ลงทุนทั้งหมด</div><div class="v">${fmtNum(e.total)}<small> บาท</small></div><div class="d muted">ต้นพันธุ์ ${fmtNum(e.seedlings)} + ดูแล ${fmtNum(e.allCare)}</div></div>
+    <div class="metric"><div class="l">${icon('tree-deciduous')} เฉลี่ยต่อต้น</div><div class="v">${fmtNum(e.perTree)}<small> บาท</small></div></div>
+  </div>
+  <div class="grid g2 mt">
+    <div><b>ค่าใช้จ่าย 6 เดือนล่าสุด</b><div class="chart-box sm"><canvas id="ch-exp-m"></canvas></div></div>
+    <div><b>แยกตามประเภท (ปี ${e.y + 543})</b><div class="chart-box sm"><canvas id="ch-exp-t"></canvas></div></div>
+  </div>`;
+}
+function expenseCharts() {
+  const e = expenseData();
+  Charts.make($('#ch-exp-m'), {
+    type: 'bar',
+    data: { labels: e.last6.map((x) => x.label), datasets: [{ label: 'บาท', data: e.last6.map((x) => x.v), backgroundColor: e.last6.map((_, i) => i === 5 ? '#f5b700' : 'rgba(22,163,74,.55)'), borderRadius: 10 }] },
+    options: { plugins: { legend: { display: false } } }
+  });
+  const keys = Object.keys(e.byType).filter((k) => e.byType[k] > 0);
+  if (!keys.length) { const b = $('#ch-exp-t'); if (b) b.parentElement.innerHTML = '<p class="muted mt">ยังไม่มีค่าใช้จ่ายในปีนี้</p>'; return; }
+  Charts.make($('#ch-exp-t'), {
+    type: 'doughnut',
+    data: { labels: keys.map((k) => `${ACT_TYPES[k]?.short || k} ${fmtNum(e.byType[k])} ฿`), datasets: [{ data: keys.map((k) => e.byType[k]), backgroundColor: keys.map((k) => ACT_TYPES[k]?.color || '#64748b'), borderColor: '#fff', borderWidth: 3 }] },
+    options: { cutout: '55%', plugins: { legend: { position: 'right' } } }
   });
 }
 
@@ -410,98 +490,169 @@ function pageQR(view) {
   $$('[data-qr]', view).forEach((el) => new QRCode(el, { text: treeUrl(el.dataset.qr), width: 320, height: 320, correctLevel: QRCode.CorrectLevel.M }));
 }
 
-/* ====================== ACTIVITY LOG ====================== */
+/* ====================== ACTIVITY LOG (ขั้นตอนง่าย 3 ขั้น) ====================== */
+const UNIT_STEP = { 'กก.': 0.5, 'กรัม': 10, 'ลิตร': 5, 'ซีซี': 10, 'กระสอบ': 1, 'ครั้ง': 1 };
+const DEFAULT_UNIT = { fertilizer: 'กก.', spray: 'กรัม', water: 'ลิตร', prune: 'ครั้ง', treat: 'ซีซี', other: 'ครั้ง' };
+
 function pageLog(view, params, query) {
   const trees = Calc.trees();
-  const st = {
-    scope: query.tree ? 'trees' : 'all', sel: new Set(query.tree ? [query.tree] : []), type: query.type || 'fertilizer'
+  const editing = query.edit ? DS.data.activities.find((a) => String(a.id) === String(query.edit)) : null;
+  const st = editing ? {
+    step: 3, type: editing.type, scope: editing.scope, sel: new Set(Calc.actTreeIds(editing).filter(() => editing.scope !== 'all')),
+    product: editing.product, amount: num(editing.amountPerTree) ?? '', unit: editing.unit || DEFAULT_UNIT[editing.type], cost: num(editing.cost) ?? '',
+    date: editing.date, note: editing.note || ''
+  } : {
+    step: query.type ? (query.tree ? 3 : 2) : 1, type: query.type || '', scope: query.tree ? 'trees' : 'all', sel: new Set(query.tree ? [query.tree] : []),
+    product: query.product || '', amount: num(query.amount) ?? '', unit: DEFAULT_UNIT[query.type] || 'กก.', cost: '', date: todayStr(), note: ''
   };
-  view.innerHTML = `
-  <div class="page-head"><div><h1>บันทึกกิจกรรมการดูแล</h1><p>บันทึกทั้งแปลงทีเดียว หรือแยกเฉพาะต้นที่ต้องดูแลพิเศษ</p></div></div>
-  <div class="grid g2">
-  <form class="card" id="log-form">
-    <div class="field"><label>1. บันทึกให้</label>
-      <div class="seg" id="scope-seg"><button type="button" data-s="all">${icon('trees')} ทั้งแปลง (${trees.length} ต้น)</button><button type="button" data-s="trees">${icon('tree-deciduous')} เลือกเฉพาะต้น</button></div></div>
-    <div class="field" id="tree-pick" hidden><label>เลือกต้น <span class="muted" id="sel-count"></span></label>
-      <div class="chips">${trees.map((t) => `<span class="chip chip-tree" data-t="${esc(t.id)}" style="border-color:${STATUS[Calc.statusOfTree(t.id)].color}55">${esc(t.id)}</span>`).join('')}</div></div>
-    <div class="field"><label>2. ประเภทกิจกรรม</label>
-      <div class="chips" id="type-chips">${Object.entries(ACT_TYPES).map(([k, v]) => `<span class="chip" data-type="${k}" style="--c:${v.color}">${icon(v.icon)} ${v.label}</span>`).join('')}</div></div>
-    <div class="field"><label>3. ปุ๋ย / ยา / วัสดุที่ใช้</label><input class="input" name="product" id="product" list="prod-list" placeholder="เช่น ปุ๋ยสูตร 15-15-15" required>
-      <datalist id="prod-list"></datalist><div class="chips" id="prod-quick"></div></div>
-    <div class="grid g2">
-      <div class="field"><label>4. ปริมาณต่อต้น</label><div class="input-group"><input class="input" type="number" step="any" inputmode="decimal" name="amountPerTree" id="amount" placeholder="0">
-        <select class="input" name="unit" id="unit">${UNITS.map((u) => `<option>${u}</option>`).join('')}</select></div></div>
-      <div class="field"><label>วันที่</label><input class="input" type="date" name="date" value="${todayStr()}" required></div>
-    </div>
-    <div class="calc-box mb" id="calc-box"></div>
-    <div class="field"><label>ค่าใช้จ่ายรวม (บาท)</label><input class="input" type="number" step="any" inputmode="decimal" name="cost" placeholder="0"><small>ระบบจะเฉลี่ยค่าใช้จ่ายให้แต่ละต้นอัตโนมัติ เพื่อสรุปต้นทุนต่อต้น</small></div>
-    <div class="field"><label>หมายเหตุ</label><textarea class="input" name="note" placeholder="เช่น ผสมน้ำ 20 ลิตร ฉีดช่วงเย็น"></textarea></div>
-    <button class="btn btn-primary btn-lg btn-block" type="submit">${icon('save')} บันทึกกิจกรรม</button>
-  </form>
-  <div><div class="flex between mb"><h2>ประวัติล่าสุด</h2>
-    <select class="input" id="hist-filter" style="width:auto;min-height:48px"><option value="">ทุกประเภท</option>${Object.entries(ACT_TYPES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
-    <div class="list" id="hist"></div></div>
-  </div>`;
+  let tab = query.tab === 'hist' ? 'hist' : 'new';
 
-  const form = $('#log-form');
+  view.innerHTML = `
+  <div class="page-head"><div><h1>${editing ? 'แก้ไขบันทึก' : 'บันทึกการดูแล'}</h1><p>${editing ? 'แก้ไขแล้วกดบันทึก' : 'ทำตาม 3 ขั้นตอนง่ายๆ'}</p></div>
+    ${editing ? `<a class="btn btn-ghost" href="#/log?tab=hist">${icon('x')} ยกเลิก</a>` : ''}</div>
+  ${editing ? '' : `<div class="tabs" id="log-tabs"><button data-t="new">${icon('square-pen')} บันทึกใหม่</button><button data-t="hist">${icon('list')} ดู / แก้ไข</button></div>`}
+  <div id="log-body"></div>`;
+
   const nTrees = () => st.scope === 'all' ? trees.length : st.sel.size;
-  const calc = () => {
-    const a = num($('#amount').value) || 0;
-    $('#calc-box').innerHTML = `${icon('calculator')} ปริมาณที่ต้องใช้ทั้งหมด: <b>${fmtNum(a * nTrees(), 2)} ${esc($('#unit').value)}</b> <span class="muted">(${nTrees()} ต้น × ${fmtNum(a, 2)})</span>`;
-    $('#sel-count').textContent = st.scope === 'trees' ? `(เลือกแล้ว ${st.sel.size} ต้น)` : '';
+  const body = () => $('#log-body');
+  const stepsBar = () => `<div class="wiz-steps">${[['1', 'ทำอะไร'], ['2', 'ต้นไหน'], ['3', 'ใช้อะไร']].map(([n, l], i) =>
+    `<button class="wiz-step ${st.step === i + 1 ? 'on' : ''} ${st.step > i + 1 ? 'done' : ''}" data-go="${i + 1}" ${i + 1 > maxStep() ? 'disabled' : ''}><span>${st.step > i + 1 ? '✓' : n}</span>${l}</button>`).join('')}</div>`;
+  const maxStep = () => !st.type ? 1 : (st.scope === 'trees' && !st.sel.size) ? 2 : 3;
+
+  const render = () => {
+    if (tab === 'hist') return renderHist();
+    let h = stepsBar();
+    if (st.step === 1) {
+      h += `<h2 class="wiz-q">ทำอะไรวันนี้?</h2><div class="tile-grid">${Object.entries(ACT_TYPES).map(([k, v]) =>
+        `<button class="tile ${st.type === k ? 'on' : ''}" data-type="${k}" style="--c:${v.color}">${icon(v.icon)}<b>${v.short}</b><small>${v.hint}</small></button>`).join('')}</div>`;
+    } else if (st.step === 2) {
+      const t = ACT_TYPES[st.type];
+      h += `<div class="wiz-sum">${icon(t.icon)} ${t.short}</div><h2 class="wiz-q">ให้ต้นไหน?</h2>
+      <div class="tile-grid two">
+        <button class="tile ${st.scope === 'all' ? 'on' : ''}" data-scope="all">${icon('trees')}<b>ทั้งสวน</b><small>${trees.length} ต้น</small></button>
+        <button class="tile ${st.scope === 'trees' ? 'on' : ''}" data-scope="trees">${icon('tree-deciduous')}<b>เลือกบางต้น</b><small>${st.sel.size ? 'เลือกแล้ว ' + st.sel.size + ' ต้น' : 'แตะเลือกต้น'}</small></button>
+      </div>
+      ${st.scope === 'trees' ? `<div class="card mt"><div class="flex between wrap mb"><b style="font-size:1.1rem">แตะเลือกต้น (${st.sel.size})</b>
+        <div class="flex"><button class="btn btn-sm btn-soft" id="sel-all">เลือกทั้งหมด</button><button class="btn btn-sm btn-ghost" id="sel-none">ล้าง</button></div></div>
+        <div class="tree-pick">${trees.map((x) => `<button class="tp ${st.sel.has(x.id) ? 'on' : ''}" data-t="${esc(x.id)}" style="--s:${STATUS[Calc.statusOfTree(x.id)].color}">${esc(String(x.id).replace('T-', ''))}</button>`).join('')}</div></div>` : ''}
+      <div class="wiz-nav"><button class="btn btn-ghost btn-lg" data-go="1">${icon('chevron-left')} ย้อนกลับ</button>
+        <button class="btn btn-primary btn-lg" data-go="3" ${maxStep() < 3 ? 'disabled' : ''}>ถัดไป ${icon('chevron-right')}</button></div>`;
+    } else {
+      const t = ACT_TYPES[st.type];
+      const pre = PRODUCT_PRESETS[st.type] || [];
+      h += `<div class="wiz-sum">${icon(t.icon)} ${t.short} · ${st.scope === 'all' ? 'ทั้งสวน' : [...st.sel].join(', ')}</div>
+      <h2 class="wiz-q">ใช้อะไร เท่าไหร่?</h2>
+      ${pre.length ? `<div class="pick-grid">${pre.map((x) => `<button class="pick ${st.product === x ? 'on' : ''}" data-p="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <input class="input input-xl mt" id="w-product" placeholder="หรือพิมพ์ชื่อเอง" value="${esc(st.product)}">
+      <div class="field mt2"><label>ปริมาณต่อต้น</label>
+        <div class="stepper"><button type="button" data-step="-1">−</button><input id="w-amount" type="number" inputmode="decimal" step="any" value="${esc(st.amount)}" placeholder="0"><button type="button" data-step="1">+</button></div>
+        <div class="chips mt">${UNITS.map((u) => `<button type="button" class="chip ${st.unit === u ? 'on' : ''}" data-unit="${u}">${u}</button>`).join('')}</div></div>
+      <div class="calc-box" id="w-total"></div>
+      <div class="field mt2"><label>วันที่ทำ</label><div class="chips">
+        <button type="button" class="chip ${st.date === todayStr() ? 'on' : ''}" data-date="${todayStr()}">วันนี้</button>
+        <button type="button" class="chip ${st.date === addDays(todayStr(), -1) ? 'on' : ''}" data-date="${addDays(todayStr(), -1)}">เมื่อวาน</button>
+        <input class="input" type="date" id="w-date" value="${esc(st.date)}" style="width:auto;flex:1;min-width:180px"></div></div>
+      <div class="field"><label>ค่าใช้จ่ายรวม (บาท) <span class="muted">· ไม่ใส่ก็ได้</span></label><input class="input input-xl" id="w-cost" type="number" inputmode="decimal" placeholder="0" value="${esc(st.cost)}"></div>
+      <div class="field"><label>หมายเหตุ <span class="muted">· ไม่ใส่ก็ได้</span></label><input class="input" id="w-note" value="${esc(st.note)}" placeholder="เช่น ผสมน้ำ 20 ลิตร"></div>
+      <div class="wiz-nav">${editing ? `<button class="btn btn-danger btn-lg" id="w-del">${icon('trash-2')} ลบ</button>` : `<button class="btn btn-ghost btn-lg" data-go="2">${icon('chevron-left')} ย้อนกลับ</button>`}
+        <button class="btn btn-gold btn-lg btn-save" id="w-save">${icon('save')} บันทึก</button></div>`;
+    }
+    body().innerHTML = h;
+    bind();
     refreshIcons();
   };
-  const setScope = (s) => { st.scope = s; $$('#scope-seg button').forEach((b) => b.classList.toggle('on', b.dataset.s === s)); $('#tree-pick').hidden = s !== 'trees'; calc(); };
-  const setType = (k) => {
-    st.type = k; $$('#type-chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.type === k));
-    const pre = PRODUCT_PRESETS[k] || [];
-    $('#prod-list').innerHTML = pre.map((x) => `<option>${esc(x)}</option>`).join('');
-    $('#prod-quick').innerHTML = pre.slice(0, 4).map((x) => `<span class="chip btn-sm" style="min-height:42px" data-p="${esc(x)}">${esc(x)}</span>`).join('');
-    $$('#prod-quick .chip').forEach((c) => c.onclick = () => { $('#product').value = c.dataset.p; });
-    if (k === 'fertilizer') $('#unit').value = 'กก.'; else if (k === 'spray') $('#unit').value = 'กรัม'; else if (k === 'treat') $('#unit').value = 'ซีซี'; else if (k === 'water') $('#unit').value = 'ลิตร'; else if (k === 'prune') $('#unit').value = 'ครั้ง';
-    calc();
-  };
-  $$('#scope-seg button').forEach((b) => b.onclick = () => setScope(b.dataset.s));
-  $$('#tree-pick .chip').forEach((c) => {
-    c.classList.toggle('on', st.sel.has(c.dataset.t));
-    c.onclick = () => { st.sel.has(c.dataset.t) ? st.sel.delete(c.dataset.t) : st.sel.add(c.dataset.t); c.classList.toggle('on'); calc(); };
-  });
-  $$('#type-chips .chip').forEach((c) => c.onclick = () => setType(c.dataset.type));
-  $('#amount').oninput = calc; $('#unit').onchange = calc;
-  setScope(st.scope); setType(st.type);
-  if (query.product) $('#product').value = query.product;
 
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    if (st.scope === 'trees' && !st.sel.size) return toast('กรุณาเลือกต้นอย่างน้อย 1 ต้น', 'warn');
-    const f = Object.fromEntries(new FormData(form));
-    const rec = {
-      id: uid('A-'), date: f.date, scope: st.scope, treeIds: st.scope === 'trees' ? [...st.sel].join(',') : '', type: st.type,
-      product: f.product.trim(), amountPerTree: num(f.amountPerTree) ?? '', unit: f.unit,
-      totalAmount: (num(f.amountPerTree) || 0) * nTrees(), cost: num(f.cost) ?? '', note: f.note.trim(), createdAt: new Date().toISOString()
-    };
-    // อัปเดตรอบแจ้งเตือนที่ตรงกันอัตโนมัติ
-    const items = [{ sheet: 'Activities', record: rec }];
-    Calc.reminders().forEach((r) => {
-      if (r.type === rec.type && r.product && rec.product && r.product.trim() === rec.product && (r.scope === 'all' ? rec.scope === 'all' : true) && (!r.lastDone || rec.date > r.lastDone)) {
-        const { next, daysLeft, nTrees: _n, totalNeed, ...raw } = r;
-        items.push({ sheet: 'Reminders', record: Object.assign(raw, { lastDone: rec.date }) });
-      }
+  const updTotal = () => {
+    const a = num(st.amount) || 0;
+    const el = $('#w-total'); if (!el) return;
+    el.innerHTML = `${icon('calculator')} ต้องใช้ทั้งหมด <b>${fmtNum(a * nTrees(), 2)} ${esc(st.unit)}</b><div class="muted">${nTrees()} ต้น × ${fmtNum(a, 2)} ${esc(st.unit)}</div>`;
+    refreshIcons();
+  };
+
+  const bind = () => {
+    $$('[data-go]', body()).forEach((b) => b.onclick = () => { st.step = +b.dataset.go; render(); window.scrollTo(0, 0); });
+    $$('[data-type]', body()).forEach((b) => b.onclick = () => {
+      if (st.type !== b.dataset.type) { st.type = b.dataset.type; st.unit = DEFAULT_UNIT[st.type]; if (!editing) st.product = ''; }
+      st.step = 2; render(); window.scrollTo(0, 0);
     });
-    await DS.upsertMany(items).catch(() => { });
-    toast(`บันทึก "${rec.product}" ให้ ${nTrees()} ต้นแล้ว` + (items.length > 1 ? ' และอัปเดตรอบแจ้งเตือน' : ''));
-    form.reset(); form.date.value = todayStr(); setType(st.type); renderHist();
+    $$('[data-scope]', body()).forEach((b) => b.onclick = () => {
+      st.scope = b.dataset.scope;
+      if (st.scope === 'all') { st.step = 3; window.scrollTo(0, 0); }
+      render();
+    });
+    $$('.tp', body()).forEach((b) => b.onclick = () => {
+      st.sel.has(b.dataset.t) ? st.sel.delete(b.dataset.t) : st.sel.add(b.dataset.t);
+      b.classList.toggle('on');
+      $$('.wiz-nav [data-go="3"]', body()).forEach((x) => x.disabled = !st.sel.size);
+      const sm = $('[data-scope="trees"] small', body()); if (sm) sm.textContent = st.sel.size ? 'เลือกแล้ว ' + st.sel.size + ' ต้น' : 'แตะเลือกต้น';
+    });
+    const sa = $('#sel-all'); if (sa) sa.onclick = () => { trees.forEach((x) => st.sel.add(x.id)); render(); };
+    const sn = $('#sel-none'); if (sn) sn.onclick = () => { st.sel.clear(); render(); };
+    $$('[data-p]', body()).forEach((b) => b.onclick = () => { st.product = b.dataset.p; $('#w-product').value = st.product; $$('[data-p]', body()).forEach((x) => x.classList.toggle('on', x === b)); });
+    const prod = $('#w-product'); if (prod) prod.oninput = () => { st.product = prod.value; $$('[data-p]', body()).forEach((x) => x.classList.toggle('on', x.dataset.p === prod.value)); };
+    const am = $('#w-amount'); if (am) am.oninput = () => { st.amount = am.value; updTotal(); };
+    $$('[data-step]', body()).forEach((b) => b.onclick = () => {
+      const s = UNIT_STEP[st.unit] || 1;
+      st.amount = Math.max(0, +((num(st.amount) || 0) + s * +b.dataset.step).toFixed(2));
+      $('#w-amount').value = st.amount; updTotal();
+    });
+    $$('[data-unit]', body()).forEach((b) => b.onclick = () => { st.unit = b.dataset.unit; $$('[data-unit]', body()).forEach((x) => x.classList.toggle('on', x === b)); updTotal(); });
+    $$('[data-date]', body()).forEach((b) => b.onclick = () => { st.date = b.dataset.date; $('#w-date').value = st.date; $$('[data-date]', body()).forEach((x) => x.classList.toggle('on', x === b)); });
+    const dt = $('#w-date'); if (dt) dt.onchange = () => { st.date = dt.value; $$('[data-date]', body()).forEach((x) => x.classList.toggle('on', x.dataset.date === st.date)); };
+    const cs = $('#w-cost'); if (cs) cs.oninput = () => st.cost = cs.value;
+    const nt = $('#w-note'); if (nt) nt.oninput = () => st.note = nt.value;
+    const sv = $('#w-save'); if (sv) sv.onclick = save;
+    const dl = $('#w-del'); if (dl) dl.onclick = async () => {
+      if (!(await confirmBox('ลบบันทึกนี้?', 'ลบ'))) return;
+      await DS.remove('Activities', editing.id).catch(() => { }); toast('ลบแล้ว'); location.hash = '#/log?tab=hist';
+    };
+    updTotal();
   };
 
+  const save = async () => {
+    st.product = ($('#w-product').value || '').trim();
+    if (!st.product) { toast('กรุณาเลือกหรือพิมพ์ว่าใช้อะไร', 'warn'); $('#w-product').focus(); return; }
+    if (!st.date) st.date = todayStr();
+    const rec = Object.assign({}, editing || {}, {
+      id: editing ? editing.id : uid('A-'), date: st.date, scope: st.scope, treeIds: st.scope === 'trees' ? [...st.sel].join(',') : '', type: st.type,
+      product: st.product, amountPerTree: num(st.amount) ?? '', unit: st.unit, totalAmount: +((num(st.amount) || 0) * nTrees()).toFixed(2),
+      cost: num(st.cost) ?? '', note: (st.note || '').trim(), createdAt: editing ? editing.createdAt : new Date().toISOString()
+    });
+    const items = [{ sheet: 'Activities', record: rec }];
+    if (!editing) {
+      Calc.reminders().forEach((r) => {
+        if (r.type === rec.type && r.product && r.product.trim() === rec.product && (r.scope !== 'all' || rec.scope === 'all') && (!r.lastDone || rec.date > r.lastDone)) {
+          const { next, daysLeft, nTrees: _n, totalNeed, ...raw } = r;
+          items.push({ sheet: 'Reminders', record: Object.assign(raw, { lastDone: rec.date }) });
+        }
+      });
+    }
+    $('#w-save').disabled = true;
+    await DS.upsertMany(items).catch(() => { });
+    const t = ACT_TYPES[rec.type];
+    body().innerHTML = `<div class="card done-card fade-in">
+      <div class="done-ic">${icon('circle-check')}</div><h2>${editing ? 'แก้ไขเรียบร้อย' : 'บันทึกเรียบร้อย'}</h2>
+      <p class="done-sum">${t.short} · <b>${esc(rec.product)}</b><br>${rec.scope === 'all' ? 'ทั้งสวน' : esc(rec.treeIds)} · รวม ${fmtNum(rec.totalAmount, 2)} ${esc(rec.unit)}<br>${fmtDate(rec.date, true)}${num(rec.cost) ? ' · ' + fmtMoney(rec.cost) : ''}</p>
+      ${items.length > 1 ? `<p class="muted">อัปเดตรอบแจ้งเตือนให้แล้ว</p>` : ''}
+      <div class="btn-row mt2"><a class="btn btn-ghost btn-lg" href="#/">${icon('house')} หน้าหลัก</a><button class="btn btn-primary btn-lg" id="again">${icon('plus')} บันทึกอีก</button></div></div>`;
+    refreshIcons();
+    $('#again').onclick = () => { if (editing) location.hash = '#/log'; else { Object.assign(st, { step: 1, type: '', scope: 'all', product: '', amount: '', cost: '', note: '', date: todayStr() }); st.sel.clear(); render(); } };
+  };
+
+  let histType = '';
   const renderHist = () => {
-    const ft = $('#hist-filter').value;
-    const acts = Calc.activities().filter((a) => !ft || a.type === ft).slice(0, 40);
-    $('#hist').innerHTML = acts.length ? acts.map((a) => actRow(a, true)).join('') : emptyHTML('notebook-pen', 'ยังไม่มีบันทึก');
+    const acts = Calc.activities().filter((a) => !histType || a.type === histType).slice(0, 60);
+    body().innerHTML = `<div class="chips mb">${[['', 'ทั้งหมด'], ...Object.entries(ACT_TYPES).map(([k, v]) => [k, v.short])].map(([k, l]) =>
+      `<button class="chip ${histType === k ? 'on' : ''}" data-ht="${k}">${l}</button>`).join('')}</div>
+      <div class="list" id="hist">${acts.length ? acts.map((a) => actRow(a, true)).join('') : emptyHTML('notebook-pen', 'ยังไม่มีบันทึก')}</div>`;
+    $$('[data-ht]', body()).forEach((b) => b.onclick = () => { histType = b.dataset.ht; renderHist(); });
     bindDeleteActivity($('#hist'), renderHist);
     refreshIcons();
   };
-  $('#hist-filter').onchange = renderHist;
-  renderHist();
+
+  $$('#log-tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; $$('#log-tabs button').forEach((x) => x.classList.toggle('on', x === b)); render(); });
+  $$('#log-tabs button').forEach((x) => x.classList.toggle('on', x.dataset.t === tab));
+  render();
 }
 
 /* ====================== REMINDERS ====================== */
@@ -611,6 +762,17 @@ function pageSettings(view) {
     <div id="test-out" class="mt"></div>
   </form>
   <div>
+    <div class="card"><div class="card-title">${icon('type')} ขนาดตัวอักษร</div>
+      <div class="fs-pick">${[['m', 'ปกติ', 'ก'], ['l', 'ใหญ่', 'ก'], ['xl', 'ใหญ่มาก', 'ก']].map(([k, l, g]) =>
+        `<button type="button" class="${(c.fontSize || 'l') === k ? 'on' : ''}" data-font="${k}"><span class="fs-${k}-g">${g}</span>${l}</button>`).join('')}</div></div>
+    <div class="card"><div class="card-title">${icon('map-pin')} ตำแหน่งสวน (สำหรับพยากรณ์อากาศ)</div>
+      <p class="mb">ตอนนี้: <b>${esc(Weather.place().name)}</b></p>
+      <button type="button" class="btn btn-primary btn-lg btn-block" id="use-gps">${icon('locate-fixed')} ใช้ตำแหน่งปัจจุบัน (ยืนอยู่ในสวน)</button>
+      <div class="input-group mt"><input class="input" id="place-q" placeholder="หรือพิมพ์ชื่ออำเภอ/จังหวัด"><button type="button" class="btn btn-soft" id="place-search">${icon('search')} ค้นหา</button></div>
+      <div class="list mt" id="place-res"></div></div>
+    <div class="card"><div class="card-title">${icon('smartphone')} ติดตั้งแอปลงมือถือ</div>
+      ${App.isStandalone() ? `<div class="alert green">${icon('circle-check')}<div>ติดตั้งเป็นแอปแล้ว</div></div>` : `<p class="mb">ติดตั้งแล้วเปิดใช้งานจากหน้าจอโทรศัพท์ได้ทันที ใช้งานในสวนแม้ไม่มีสัญญาณ</p>
+      <button type="button" class="btn btn-gold btn-lg btn-block" onclick="App.install()">${icon('download')} ติดตั้งแอป</button>`}</div>
     <div class="card"><div class="card-title">${icon('database')} ข้อมูลในระบบ</div>
       <div class="grid g4" style="grid-template-columns:repeat(2,1fr)">
         <div class="metric"><div class="v">${DS.data.trees.length}</div><div class="l">ต้น</div></div>
@@ -632,6 +794,24 @@ function pageSettings(view) {
   </div></div>`;
 
   const form = $('#cfg-form');
+  $$('[data-font]', view).forEach((b) => b.onclick = () => { DS.saveConfig({ fontSize: b.dataset.font }); App.applyFont(); $$('[data-font]', view).forEach((x) => x.classList.toggle('on', x === b)); toast('เปลี่ยนขนาดตัวอักษรแล้ว'); });
+  const setPlace = (p) => { DS.saveConfig({ lat: p.lat, lon: p.lon, placeName: p.name }); localStorage.removeItem(Weather.KEY); toast('ตั้งตำแหน่งสวน: ' + p.name); App.render(); };
+  $('#use-gps').onclick = async () => {
+    try { const g = await Weather.locate(); setPlace({ lat: g.lat, lon: g.lon, name: 'ตำแหน่งสวน (GPS ' + g.lat + ', ' + g.lon + ')' }); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  const doSearch = async () => {
+    const q = $('#place-q').value.trim(); if (!q) return;
+    $('#place-res').innerHTML = '<div class="loader"></div>';
+    try {
+      const rs = await Weather.search(q);
+      $('#place-res').innerHTML = rs.length ? rs.map((r, i) => `<button type="button" class="row-item" data-pi="${i}" style="text-align:left;cursor:pointer">${icon('map-pin')}<div class="body"><b>${esc(r.name)}</b></div></button>`).join('') : '<p class="muted">ไม่พบสถานที่</p>';
+      $$('[data-pi]', view).forEach((b) => b.onclick = () => setPlace(rs[+b.dataset.pi]));
+      refreshIcons();
+    } catch (e) { $('#place-res').innerHTML = '<p class="muted">ค้นหาไม่สำเร็จ (ต้องต่ออินเทอร์เน็ต)</p>'; }
+  };
+  $('#place-search').onclick = doSearch;
+  $('#place-q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } };
   $('#test-conn').onclick = async () => {
     const url = form.apiUrl.value.trim();
     const out = $('#test-out');
