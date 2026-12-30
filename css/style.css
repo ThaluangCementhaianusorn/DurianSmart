@@ -857,3 +857,5 @@ label.btn { cursor: pointer; }
   .wx-toggle { display: flex; }
   #wx-box .wx-big { font-size: 2.6rem; }
 }
+/* มือถือ: แผนผังสวนอยู่เหนือการ์ดอากาศ (คอมยังอยู่ด้านขวาเหมือนเดิม) */
+@media (max-width: 719px) { .dash-map { order: -1; } }

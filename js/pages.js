@@ -218,7 +218,7 @@ function pageDashboard(view) {
 
   <div class="grid g2 mt2">
     <div class="card"><div class="card-title">${icon('cloud-sun')} อากาศวันนี้ & การให้น้ำ</div><div id="wx-box"><div class="loader"></div></div></div>
-    <div class="card"><div class="card-title">${icon('map')} แผนผังสวน (แตะที่ต้น)</div>${mapHTML(trees)}</div>
+    <div class="card dash-map"><div class="card-title">${icon('map')} แผนผังสวน (แตะที่ต้น)</div>${mapHTML(trees)}</div>
   </div>
 
   <div class="grid g2 mt2">
