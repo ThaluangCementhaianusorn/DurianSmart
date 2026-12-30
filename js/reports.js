@@ -82,7 +82,8 @@ function renderMonthly(y, m) {
   const avgScore = Calc.avgAsOf('healthScore', to), avgScorePrev = Calc.avgAsOf('healthScore', pTo);
   const growths = rows.filter((r) => r.growth !== null);
   const avgGrowth = growths.length ? growths.reduce((s, r) => s + r.growth, 0) / growths.length : null;
-  const totalCost = acts.reduce((s, a) => s + (num(a.cost) || 0), 0);
+  const totalCost = Calc.spend(from, to).total;
+  const expM = expenseBreakdown(from, to);
   const byType = {};
   acts.forEach((a) => { const k = a.type || 'other'; byType[k] = byType[k] || { n: 0, cost: 0, items: new Set() }; byType[k].n++; byType[k].cost += num(a.cost) || 0; byType[k].items.add(a.product); });
   const top = [...growths].sort((a, b) => b.growth - a.growth).slice(0, 5);
@@ -104,7 +105,7 @@ function renderMonthly(y, m) {
     ${kpi('คะแนนสุขภาพเฉลี่ย', fmtNum(avgScore), avgScorePrev !== null && avgScore !== null ? `${avgScore >= avgScorePrev ? '▲' : '▼'} ${fmtNum(Math.abs(avgScore - avgScorePrev), 1)} จากเดือนก่อน` : '')}
     ${kpi('โตเฉลี่ยเดือนนี้', avgGrowth === null ? '-' : '+' + fmtNum(avgGrowth, 1) + '<small> ซม.</small>')}
     ${kpi('กิจกรรมการดูแล', fmtNum(acts.length) + '<small> ครั้ง</small>')}
-    ${kpi('ค่าใช้จ่ายรวม', fmtNum(totalCost) + '<small> บาท</small>')}
+    ${kpi('ค่าใช้จ่ายรวม', fmtNum(totalCost) + '<small> บาท</small>', 'รวมค่าไฟ ค่าน้ำ ค่าแรง ฯลฯ')}
   </div>
   <div class="grid g2 report-section">
     <div><h3>${icon('chart-line')} การเติบโต: เดือนนี้เทียบเดือนก่อน</h3><div class="chart-box"><canvas id="r-line"></canvas></div></div>
@@ -117,6 +118,7 @@ function renderMonthly(y, m) {
     <div class="table-wrap mt"><table class="tbl"><thead><tr><th>วันที่</th><th>กิจกรรม</th><th>ต้น</th><th class="r">ปริมาณรวม</th></tr></thead><tbody>
     ${acts.map((a) => `<tr><td>${fmtDate(a.date)}</td><td>${esc(a.product)}</td><td>${a.scope === 'all' ? 'ทั้งแปลง' : esc(a.treeIds)}</td><td class="r">${fmtNum(a.totalAmount, 2)} ${esc(a.unit)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">ไม่มีกิจกรรมในเดือนนี้</p>'}
   </div>
+  <div class="report-section"><h3>${icon('wallet')} สรุปรายจ่ายตามหมวด</h3>${expenseTable(expM)}</div>
   <div class="grid g2 report-section">
     <div><h3>${icon('trophy')} 5 อันดับต้นที่โตไวที่สุด</h3><ol class="rank">${top.map((r) => `<li><div class="grow"><b>${esc(r.id)}</b> ${esc(r.variety)}</div><b class="up">+${fmtNum(r.growth, 1)} ซม.</b></li>`).join('') || '<p class="muted">ไม่มีข้อมูล</p>'}</ol></div>
     <div><h3>${icon('triangle-alert')} ต้นที่ต้องเฝ้าระวัง</h3><ol class="rank warn">${watch.map((r) => `<li><div class="grow"><b>${esc(r.id)}</b> <span class="muted">${esc(r.issues || STATUS[r.status].label)}</span></div><b style="color:${STATUS[r.status].color}">${fmtNum(r.score)}</b></li>`).join('') || '<li><div class="grow">ทุกต้นสมบูรณ์ดี 🎉</div></li>'}</ol></div>
@@ -154,6 +156,14 @@ function pieChart(canvas, counts) {
   });
 }
 
+function expenseTable(b) {
+  const rows = Object.entries(b.by).sort((x, y) => y[1] - x[1]);
+  if (!rows.length) return '<p class="muted">ไม่มีรายจ่ายในช่วงนี้</p>';
+  return `<div class="table-wrap"><table class="tbl"><thead><tr><th>หมวด</th><th class="r">จำนวนเงิน (บาท)</th><th class="r">สัดส่วน</th></tr></thead><tbody>
+    ${rows.map(([k, v]) => `<tr><td>${k === '_care' ? CARE_CAT.label : expCat(k).label}</td><td class="r">${fmtNum(v)}</td><td class="r">${Math.round(v / (b.total || 1) * 100)}%</td></tr>`).join('')}
+    <tr><td><b>รวม</b></td><td class="r"><b>${fmtNum(b.total)}</b></td><td class="r">100%</td></tr></tbody></table></div>`;
+}
+
 function treeTable(rows, yearly) {
   return `<div class="table-wrap"><table class="tbl"><thead><tr><th>รหัส</th><th>สายพันธุ์</th><th>สถานะ</th><th class="r">คะแนน</th><th class="r">สูง (ซม.)</th><th class="r">โต (ซม.)</th>
     ${yearly ? '<th class="r">ราคาต้นพันธุ์</th><th class="r">ค่าดูแลปีนี้</th><th class="r">ต้นทุนสะสม</th>' : '<th class="r">ทรงพุ่ม</th><th class="r">ค่าดูแล (บาท)</th>'}</tr></thead><tbody>
@@ -182,7 +192,8 @@ function renderYearly(y) {
     dis[k].n++; dis[k].trees.add(p.treeId); dis[k].months.add(parseDate(p.date).getMonth());
   }));
   const acts = DS.data.activities.filter((a) => a.date >= from && a.date <= to);
-  const totalCare = acts.reduce((s, a) => s + (num(a.cost) || 0), 0);
+  const totalCare = Calc.spend(from, to).total;
+  const expY = expenseBreakdown(from, to);
   const growths = rows.filter((r) => r.growth !== null);
   const avgGrowth = growths.length ? growths.reduce((s, r) => s + r.growth, 0) / growths.length : null;
 
@@ -192,7 +203,7 @@ function renderYearly(y) {
     ${kpi('คะแนนสุขภาพเฉลี่ย', fmtNum(Calc.avgAsOf('healthScore', to)))}
     ${kpi('โตเฉลี่ยทั้งปี', avgGrowth === null ? '-' : '+' + fmtNum(avgGrowth, 1) + '<small> ซม.</small>')}
     ${kpi('ช่วงแตกยอดดีที่สุด', bestM >= 0 ? TH_MONTHS_FULL[months[bestM].m] : '-', bestM >= 0 ? '+' + fmtNum(monthlyGrowth[bestM], 1) + ' ซม.' : '')}
-    ${kpi('ค่าดูแลรวมทั้งปี', fmtNum(totalCare) + '<small> บาท</small>')}
+    ${kpi('ค่าใช้จ่ายรวมทั้งปี', fmtNum(totalCare) + '<small> บาท</small>', 'ดูแลต้น + รายจ่ายเพิ่มเติม')}
   </div>
   <div class="report-section"><h3>${icon('chart-line')} แนวโน้ม 12 เดือน (ความสูงเฉลี่ย / การเติบโตรายเดือน / สุขภาพ)</h3><div class="chart-box"><canvas id="y-trend"></canvas></div></div>
   <div class="report-section"><h3>${icon('chart-column')} เปรียบเทียบการเติบโตทั้ง ${rows.length} ต้น</h3><div class="chart-box" style="height:340px"><canvas id="y-bar"></canvas></div></div>
@@ -203,7 +214,8 @@ function renderYearly(y) {
       ${Object.entries(dis).sort((a, b) => b[1].trees.size - a[1].trees.size).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="r">${v.trees.size}</td><td class="r">${v.n}</td><td>${[...v.months].sort((a, b) => a - b).map((x) => TH_MONTHS[x]).join(', ')}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="muted">ไม่พบโรคหรือแมลงตลอดปี 🎉</p>'}</div>
   </div>
-  <div class="report-section"><h3>${icon('coins')} สรุปต้นทุนสะสมต่อต้น</h3>${treeTable(rows, true)}</div>`;
+  <div class="report-section"><h3>${icon('wallet')} สรุปรายจ่ายตามหมวดทั้งปี</h3>${expenseTable(expY)}</div>
+  <div class="report-section"><h3>${icon('coins')} สรุปต้นทุนสะสมต่อต้น</h3><p class="muted">ค่าดูแลรวมส่วนแบ่งรายจ่ายทั่วไปของสวน (ค่าไฟ ค่าน้ำ ค่าแรง ฯลฯ) เฉลี่ยเท่ากันทุกต้น</p>${treeTable(rows, true)}</div>`;
 
   Charts.make($('#y-trend'), {
     data: {
@@ -275,14 +287,17 @@ function reportSheets(st) {
     'วันที่': p.date, 'รหัสต้น': p.treeId, 'คะแนนสุขภาพ': num(p.healthScore), 'สถานะ': STATUS[statusOf(p.healthScore)].label, 'ความสูง (ซม.)': num(p.height),
     'ทรงพุ่ม (ซม.)': num(p.canopy), 'ความเขียว (%)': num(p.greenness), 'อาการ': Calc.issuesOf(p).map((i) => i.name).join(', '), 'สรุป': p.summary, 'ลิงก์รูป': p.fileId ? photoSrc(p, 1600) : ''
   }));
-  return { from, to, rows, acts, meas };
+  const exps = (DS.data.expenses || []).filter((x) => x.date >= from && x.date <= to).sort((a, b) => String(a.date).localeCompare(String(b.date))).map((x) => ({
+    'วันที่': x.date, 'หมวด': expCat(x.category).label, 'รายการ': x.item, 'ปริมาณ': num(x.qty), 'หน่วย': x.unit, 'จำนวนเงิน (บาท)': num(x.cost), 'ประจำเดือน': isTrue(x.recurring) ? 'ใช่' : '', 'หมายเหตุ': x.note
+  }));
+  return { from, to, rows, acts, meas, exps };
 }
 async function exportXLSX(st, filename) {
   await loadScript(LIBS.xlsx);
-  const { rows, acts, meas } = reportSheets(st);
+  const { rows, acts, meas, exps } = reportSheets(st);
   const wb = XLSX.utils.book_new();
   const add = (data, name) => { const ws = XLSX.utils.json_to_sheet(data.length ? data : [{ 'ข้อมูล': 'ไม่มีข้อมูล' }]); ws['!cols'] = Object.keys(data[0] || { a: 1 }).map(() => ({ wch: 18 })); XLSX.utils.book_append_sheet(wb, ws, name); };
-  add(rows, 'สรุปรายต้น'); add(acts, 'กิจกรรม'); add(meas, 'ผลตรวจ');
+  add(rows, 'สรุปรายต้น'); add(acts, 'กิจกรรม'); add(exps, 'รายจ่าย'); add(meas, 'ผลตรวจ');
   XLSX.writeFile(wb, filename + '.xlsx');
   toast('ดาวน์โหลด Excel แล้ว');
 }

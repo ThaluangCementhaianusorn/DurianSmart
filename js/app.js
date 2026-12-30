@@ -8,6 +8,7 @@ const NAV = [
   { href: '#/trees', icon: 'trees', label: 'ต้นไม้', match: /^\/(trees|tree|qr)/ },
   { href: '#/camera', icon: 'camera', label: 'ถ่าย AI', match: /^\/camera/, cam: true },
   { href: '#/log', icon: 'notebook-pen', label: 'บันทึก', match: /^\/log/ },
+  { href: '#/expenses', icon: 'wallet', label: 'รายจ่าย', match: /^\/expenses/ },
   { href: '#/reminders', icon: 'bell', label: 'แจ้งเตือน', match: /^\/reminders/, side: true },
   { href: '#/reports', icon: 'chart-column', label: 'รายงาน', match: /^\/reports/ },
   { href: '#/settings', icon: 'settings', label: 'ตั้งค่า', match: /^\/settings/, side: true }
@@ -20,6 +21,7 @@ const ROUTES = [
   [/^\/log$/, pageLog, false],
   [/^\/reminders$/, pageReminders, true],
   [/^\/reports$/, pageReports, false],
+  [/^\/expenses$/, pageExpenses, false],
   [/^\/settings$/, pageSettings, false],
   [/^\/qr$/, pageQR, true]
 ];

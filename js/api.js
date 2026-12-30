@@ -1,10 +1,10 @@
 /* ===== DurianSmart – Data store + Google Sheets sync (realtime polling) ===== */
 const CFG_KEY = 'ds_config', CACHE_KEY = 'ds_cache', QUEUE_KEY = 'ds_queue', DEMO_KEY = 'ds_demo';
-const SHEET_KEYS = { Trees: 'trees', Activities: 'activities', Photos: 'photos', Reminders: 'reminders' };
+const SHEET_KEYS = { Trees: 'trees', Activities: 'activities', Photos: 'photos', Reminders: 'reminders', Expenses: 'expenses' };
 
 const DS = {
   cfg: {},
-  data: { trees: [], activities: [], photos: [], reminders: [] },
+  data: { trees: [], activities: [], photos: [], reminders: [], expenses: [] },
   version: null,
   mode: 'demo',          // demo | live
   net: 'idle',           // idle | syncing | online | offline | error
@@ -43,6 +43,7 @@ const DS = {
       let d = null;
       try { d = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) { }
       if (!d || !d.trees) { d = generateDemoData(); this._saveDemo(d); }
+      if (!d.expenses) { d.expenses = demoExpenses(); this._saveDemo(d); }
       this.data = d;
       this.setNet('idle');
       this.emit('data');
@@ -50,7 +51,7 @@ const DS = {
     }
     try {
       const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-      if (c && c.url === this.cfg.apiUrl) { this.data = c.data; this.version = c.version; this.lastSync = c.lastSync; }
+      if (c && c.url === this.cfg.apiUrl) { this.data = Object.assign({ expenses: [] }, c.data); this.version = c.version; this.lastSync = c.lastSync; }
     } catch (e) { }
     this.emit('data');
     await this.fetchAll();
@@ -60,7 +61,7 @@ const DS = {
   },
   async reinit() {
     this.stopPolling();
-    this.data = { trees: [], activities: [], photos: [], reminders: [] };
+    this.data = { trees: [], activities: [], photos: [], reminders: [], expenses: [] };
     this.version = null;
     await this.init();
   },
@@ -96,7 +97,7 @@ const DS = {
     try {
       const j = await this.apiGet({ action: 'all' });
       this.data = {
-        trees: j.trees || [], activities: j.activities || [], photos: j.photos || [], reminders: j.reminders || []
+        trees: j.trees || [], activities: j.activities || [], photos: j.photos || [], reminders: j.reminders || [], expenses: j.expenses || []
       };
       this._reapplyQueue();
       this.version = j.version;
@@ -213,7 +214,7 @@ const DS = {
       const e = e0;
       if (e.server) {
         this.setNet('error');
-        toast(e.message, 'err', 6000);
+        toast(/ไม่มีชีต/.test(e.message) ? 'ต้องอัปเดตโค้ด Apps Script (Code.gs) เป็นเวอร์ชันใหม่ก่อน แล้ว Deploy เวอร์ชันใหม่' : e.message, 'err', 8000);
         await this.fetchAll();
         throw e;
       }
@@ -290,8 +291,11 @@ const Calc = {
       const ids = this.actTreeIds(a);
       if (ids.includes(id) && ids.length) care += (num(a.cost) || 0) / ids.length;
     });
+    const nT = this.trees().length || 1;
+    let general = 0;
+    (DS.data.expenses || []).forEach((x) => { if (String(x.date) >= from && String(x.date) <= to) general += (num(x.cost) || 0) / nT; });
     const seedling = t && (!t.plantDate || (String(t.plantDate) >= from && String(t.plantDate) <= to) || from === '0000') ? (num(t.price) || 0) : 0;
-    return { seedling, care, total: seedling + care };
+    return { seedling, care: care + general, careOnly: care, general, total: seedling + care + general };
   },
   reminders() {
     return DS.data.reminders.filter((r) => r.active !== false && String(r.active).toUpperCase() !== 'FALSE').map((r) => {
@@ -302,5 +306,13 @@ const Calc = {
     }).sort((a, b) => a.daysLeft - b.daysLeft);
   },
   dueReminders(withinDays = 3) { return this.reminders().filter((r) => r.daysLeft <= withinDays); },
-  issuesOf(p) { return parseJSON(p && p.issues, []) || []; }
+  issuesOf(p) { return parseJSON(p && p.issues, []) || []; },
+  expenses() { return [...(DS.data.expenses || [])].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt))); },
+  /* ค่าใช้จ่ายรวมในช่วง: รายจ่ายเพิ่มเติม + ค่าใช้จ่ายจากบันทึกการดูแล */
+  spend(from, to) {
+    const inR = (d) => String(d) >= from && String(d) <= to;
+    const exp = (DS.data.expenses || []).filter((x) => inR(x.date)).reduce((s, x) => s + (num(x.cost) || 0), 0);
+    const care = DS.data.activities.filter((a) => inR(a.date)).reduce((s, a) => s + (num(a.cost) || 0), 0);
+    return { exp, care, total: exp + care };
+  }
 };

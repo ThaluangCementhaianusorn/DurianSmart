@@ -81,7 +81,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .bottomnav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; height: var(--nav-h);
-  display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(6, 1fr); background: #fff; border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -6px 24px rgba(16, 35, 26, .08);
 }
 .bottomnav a {
@@ -757,3 +757,45 @@ label.btn { cursor: pointer; }
 @media (max-width: 600px) { .dz-chip { flex: 1 1 100%; } }
 .dz-sticky { position: sticky; bottom: -1px; margin: 16px -4px 0; width: calc(100% + 8px); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--green-800); color: #fff; font: inherit; font-size: 1rem; text-align: left; cursor: pointer; box-shadow: 0 -6px 20px rgba(0,0,0,.15); z-index: 2; }
 .dz-sticky b { color: var(--gold); } .dz-sticky u { margin-left: auto; font-size: .9rem; opacity: .9; }
+
+/* ===== ตรวจจับสดบนกล้อง ===== */
+.cam-stage canvas.live-ov { pointer-events: none; object-fit: fill; z-index: 2; }
+.live-chips { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.live-chips span { background: rgba(0, 0, 0, .62); color: #fff; padding: 4px 10px; border-radius: 10px; font-weight: 600; font-size: .85rem; }
+.live-chips b { color: #fff; }
+.live-chips .hint { background: rgba(21, 128, 61, .9); }
+.live-tag .rec { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; margin-right: 4px; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+@media (max-width: 600px) { .stepper { grid-template-columns: 60px 1fr 60px; } .stepper button, .stepper input { min-height: 60px; } }
+
+/* ===== มาตราส่วนการวัด + วัตถุอ้างอิง ===== */
+.cal-box { background: var(--bg); border-radius: 18px; padding: 14px; }
+.cal-box .seg { background: #fff; }
+.seg3 { grid-template-columns: repeat(3, 1fr); }
+.seg3 button { min-height: 52px; font-size: .9rem; gap: 6px; flex-wrap: wrap; padding: 4px; }
+.seg button:disabled { opacity: .4; cursor: not-allowed; }
+.mk-stage .mk-ref, .mk-stage .mk-refbar { display: none; }
+.mk-stage.use-ref .mk-ref, .mk-stage.use-ref .mk-refbar { display: block; }
+.mk-ref::before { background: #0ea5e9 !important; }
+.mk-ref span { left: auto !important; right: 8px; background: #0284c7 !important; }
+.mk-refbar { position: absolute; right: 26px; width: 8px; border-radius: 4px; background: rgba(14, 165, 233, .55); pointer-events: none; z-index: 2; }
+.retake { background: #fff; border-radius: 18px; padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+.loader.sm { width: 30px; height: 30px; border-width: 4px; margin: 0; flex: none; }
+.rec-img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 14px; background: #000; display: block; margin-top: 8px; }
+.photo-grid a .ed { position: absolute; right: 6px; bottom: 6px; background: rgba(255, 255, 255, .92); color: var(--green-800); border-radius: 8px; padding: 3px; display: grid; place-items: center; }
+.photo-grid a .ed [data-lucide] { width: 18px; height: 18px; }
+
+/* ===== รายจ่าย ===== */
+.month-nav { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.month-nav b { font-size: 1.3rem; font-family: var(--font-head); }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.exp-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 720px) { .exp-tiles { grid-template-columns: repeat(4, 1fr); } }
+.exp-tile { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 16px; border: 2px solid var(--line); background: #fff; cursor: pointer; text-align: left; font: inherit; color: var(--ink); min-height: 64px; }
+.exp-tile [data-lucide] { color: var(--c); width: 28px; height: 28px; flex: none; }
+.exp-tile.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); box-shadow: 0 0 0 2px var(--c) inset; }
+.exp-tiles.sm .exp-tile { padding: 10px; min-height: 54px; }
+.exp-tiles.sm .exp-tile b { font-size: .88rem; line-height: 1.2; }
+.exp-bars { display: flex; flex-direction: column; gap: 12px; }
+.exp-bar span [data-lucide] { width: 18px; height: 18px; vertical-align: -3px; }
+.exp-bar .progress { margin-top: 4px; }

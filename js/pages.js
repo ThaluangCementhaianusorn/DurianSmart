@@ -134,7 +134,7 @@ function pageDashboard(view) {
       <div id="dash-tree-body" class="mt"></div></div>
   </div>
 
-  <div class="section-title"><h2>${icon('wallet')} สรุปค่าใช้จ่าย</h2><a href="#/reports?kind=year" class="btn btn-sm btn-soft">รายงานเต็ม</a></div>
+  <div class="section-title"><h2>${icon('wallet')} สรุปค่าใช้จ่าย</h2><div class="btn-row"><a href="#/expenses" class="btn btn-sm btn-gold">${icon('plus')} เพิ่มรายจ่าย</a><a href="#/reports?kind=year" class="btn btn-sm btn-soft">รายงานเต็ม</a></div></div>
   <div class="card">${expenseHTML()}</div>
 
   <div class="grid g2 mt2">
@@ -199,22 +199,21 @@ function dashTreeHTML(id) {
 
 function expenseData() {
   const now = parseDate(todayStr()), y = now.getFullYear(), m = now.getMonth();
-  const inRange = (a, f, t) => a.date >= f && a.date <= t;
-  const acts = DS.data.activities;
-  const sumCost = (arr) => arr.reduce((s, a) => s + (num(a.cost) || 0), 0);
-  const month = sumCost(acts.filter((a) => inRange(a, monthStart(y, m), monthEnd(y, m))));
+  // รวม ค่าใช้จ่ายจากบันทึกการดูแล + รายจ่ายเพิ่มเติม (ค่าไฟ ค่าน้ำ ค่าแรง ฯลฯ)
+  const month = Calc.spend(monthStart(y, m), monthEnd(y, m)).total;
   const pm = new Date(y, m - 1, 1);
-  const prevMonth = sumCost(acts.filter((a) => inRange(a, monthStart(pm.getFullYear(), pm.getMonth()), monthEnd(pm.getFullYear(), pm.getMonth()))));
-  const yearActs = acts.filter((a) => inRange(a, `${y}-01-01`, `${y}-12-31`));
-  const year = sumCost(yearActs);
+  const prevMonth = Calc.spend(monthStart(pm.getFullYear(), pm.getMonth()), monthEnd(pm.getFullYear(), pm.getMonth())).total;
+  const year = Calc.spend(`${y}-01-01`, `${y}-12-31`).total;
   const seedlings = Calc.trees().reduce((s, t) => s + (num(t.price) || 0), 0);
-  const allCare = sumCost(acts);
+  const all = Calc.spend('0000', '9999');
+  const allCare = all.total;
   const n = Calc.trees().length || 1;
   const byType = {};
-  yearActs.forEach((a) => { byType[a.type] = (byType[a.type] || 0) + (num(a.cost) || 0); });
+  DS.data.activities.filter((a) => a.date >= `${y}-01-01` && a.date <= `${y}-12-31`).forEach((a) => { byType[a.type] = (byType[a.type] || 0) + (num(a.cost) || 0); });
+  (DS.data.expenses || []).filter((x) => x.date >= `${y}-01-01` && x.date <= `${y}-12-31`).forEach((x) => { const k = 'x:' + (EXP_CATS[x.category] ? x.category : 'other'); byType[k] = (byType[k] || 0) + (num(x.cost) || 0); });
   const last6 = [];
-  for (let i = 5; i >= 0; i--) { const d = new Date(y, m - i, 1); last6.push({ label: TH_MONTHS[d.getMonth()], v: sumCost(acts.filter((a) => inRange(a, monthStart(d.getFullYear(), d.getMonth()), monthEnd(d.getFullYear(), d.getMonth())))) }); }
-  return { month, prevMonth, year, seedlings, allCare, total: seedlings + allCare, perTree: (seedlings + allCare) / n, byType, last6, y };
+  for (let i = 5; i >= 0; i--) { const d = new Date(y, m - i, 1); last6.push({ label: TH_MONTHS[d.getMonth()], v: Calc.spend(monthStart(d.getFullYear(), d.getMonth()), monthEnd(d.getFullYear(), d.getMonth())).total }); }
+  return { month, prevMonth, year, seedlings, allCare, allExp: all.exp, total: seedlings + allCare, perTree: (seedlings + allCare) / n, byType, last6, y };
 }
 function expenseHTML() {
   const e = expenseData();
@@ -223,7 +222,7 @@ function expenseHTML() {
     <div class="metric"><div class="l">${icon('calendar-days')} เดือนนี้</div><div class="v">${fmtNum(e.month)}<small> บาท</small></div>
       ${e.prevMonth || e.month ? `<div class="d ${diff > 0 ? 'down' : 'up'}">${diff > 0 ? '▲' : '▼'} ${fmtNum(Math.abs(diff))} จากเดือนก่อน</div>` : ''}</div>
     <div class="metric"><div class="l">${icon('calendar-range')} ปีนี้</div><div class="v">${fmtNum(e.year)}<small> บาท</small></div></div>
-    <div class="metric"><div class="l">${icon('coins')} ลงทุนทั้งหมด</div><div class="v">${fmtNum(e.total)}<small> บาท</small></div><div class="d muted">ต้นพันธุ์ ${fmtNum(e.seedlings)} + ดูแล ${fmtNum(e.allCare)}</div></div>
+    <div class="metric"><div class="l">${icon('coins')} ลงทุนทั้งหมด</div><div class="v">${fmtNum(e.total)}<small> บาท</small></div><div class="d muted">ต้นพันธุ์ ${fmtNum(e.seedlings)} + ดูแล/รายจ่าย ${fmtNum(e.allCare)}</div></div>
     <div class="metric"><div class="l">${icon('tree-deciduous')} เฉลี่ยต่อต้น</div><div class="v">${fmtNum(e.perTree)}<small> บาท</small></div></div>
   </div>
   <div class="grid g2 mt">
@@ -242,7 +241,7 @@ function expenseCharts() {
   if (!keys.length) { const b = $('#ch-exp-t'); if (b) b.parentElement.innerHTML = '<p class="muted mt">ยังไม่มีค่าใช้จ่ายในปีนี้</p>'; return; }
   Charts.make($('#ch-exp-t'), {
     type: 'doughnut',
-    data: { labels: keys.map((k) => `${ACT_TYPES[k]?.short || k} ${fmtNum(e.byType[k])} ฿`), datasets: [{ data: keys.map((k) => e.byType[k]), backgroundColor: keys.map((k) => ACT_TYPES[k]?.color || '#64748b'), borderColor: '#fff', borderWidth: 3 }] },
+    data: { labels: keys.map((k) => `${k.startsWith('x:') ? expCat(k.slice(2)).label : ACT_TYPES[k]?.short || k} ${fmtNum(e.byType[k])} ฿`), datasets: [{ data: keys.map((k) => e.byType[k]), backgroundColor: keys.map((k) => k.startsWith('x:') ? expCat(k.slice(2)).color : ACT_TYPES[k]?.color || '#64748b'), borderColor: '#fff', borderWidth: 3 }] },
     options: { cutout: '55%', plugins: { legend: { position: 'right' } } }
   });
 }
@@ -368,7 +367,8 @@ function pageTree(view, params) {
     </div>
   </div>
 
-  ${p ? `<div class="card mt ai-result"><div class="card-title">${icon('sparkles')} ผลวิเคราะห์ล่าสุด</div>
+  ${p ? `<div class="card mt ai-result"><div class="card-title flex between wrap"><span>${icon('sparkles')} ผลวิเคราะห์ล่าสุด <small class="muted">${fmtDate(p.date)}</small></span>
+      <span class="btn-row"><a class="btn btn-sm btn-gold" href="#/camera/${encodeURIComponent(t.id)}?replace=${encodeURIComponent(p.id)}">${icon('camera')} ถ่ายใหม่</a><button type="button" class="btn btn-sm btn-soft" id="edit-last">${icon('pencil')} แก้ไข / ลบ</button></span></div>
     <p style="font-size:1.08rem">${esc(p.summary || '')}</p>
     ${iss.map((i) => `<div class="issue ${esc(i.severity)} mt">${icon('bug')}<div><b>${esc(i.name)}</b>${i.confidence ? ` <span class="muted">(มั่นใจ ${fmtNum(i.confidence)}%)</span>` : ''}${i.symptoms ? `<div>${esc(i.symptoms)}</div>` : ''}</div></div>`).join('')}
     ${p.advice ? `<div class="mt"><b>คำแนะนำ</b><ol class="mt">${String(p.advice).split('\n').filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
@@ -383,6 +383,7 @@ function pageTree(view, params) {
   <div id="tab-body"></div>`;
 
   $('#edit-tree').onclick = () => treeForm(t);
+  const el = $('#edit-last'); if (el) el.onclick = () => photoRecordModal(p);
   $('#show-qr').onclick = () => showQR(t);
   const tabs = { gallery: () => tabGallery(id), charts: () => tabCharts(id), history: () => tabHistory(id), records: () => tabRecords(id) };
   const show = (k) => { Charts.clear(); App.stopTimelapse(); $$('#tree-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === k)); $('#tab-body').innerHTML = ''; tabs[k](); refreshIcons(); };
@@ -409,7 +410,9 @@ function tabGallery(id) {
         <input type="range" class="range grow" id="tl-range" min="0" max="${imgs.length - 1}" value="${imgs.length - 1}"></div></div>
   </div>
   <div class="card mt"><div class="card-title">${icon('images')} ภาพทั้งหมด</div>
-    <div class="photo-grid">${[...imgs].reverse().map((p) => `<a href="${esc(photoSrc(p, 1600))}" target="_blank" rel="noopener">${thumbHTML(p)}<span class="tag">${fmtDate(p.date)}</span><span class="sd" style="background:${STATUS[statusOf(p.healthScore)].color}"></span></a>`).join('')}</div></div>`;
+    <p class="muted mb">แตะที่รูปเพื่อ แก้ไขค่า / ถ่ายใหม่แทน / วิเคราะห์ใหม่ / ลบ</p>
+    <div class="photo-grid">${[...imgs].reverse().map((p) => `<a href="#" data-rec="${esc(p.id)}">${thumbHTML(p)}<span class="tag">${fmtDate(p.date)}</span><span class="sd" style="background:${STATUS[statusOf(p.healthScore)].color}"></span><span class="ed">${icon('pencil')}</span></a>`).join('')}</div></div>`;
+  $$('[data-rec]', body).forEach((a) => a.onclick = (e) => { e.preventDefault(); const p = DS.data.photos.find((x) => String(x.id) === a.dataset.rec); if (p) photoRecordModal(p); });
 
   const a = $('#ba-a'), b = $('#ba-b');
   a.value = 0; b.value = imgs.length - 1;
@@ -474,8 +477,9 @@ function tabRecords(id) {
   const body = $('#tab-body');
   body.innerHTML = ps.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>วันที่</th><th>สถานะ</th><th class="r">คะแนน</th><th class="r">สูง (ซม.)</th><th class="r">ทรงพุ่ม</th><th class="r">เขียว %</th><th>อาการ</th><th></th></tr></thead><tbody>
     ${ps.map((p) => `<tr><td>${fmtDate(p.date)}</td><td>${badge(statusOf(p.healthScore))}</td><td class="r"><b>${fmtNum(p.healthScore)}</b></td><td class="r">${fmtNum(p.height)}</td><td class="r">${fmtNum(p.canopy)}</td><td class="r">${fmtNum(p.greenness)}</td>
-      <td>${esc(Calc.issuesOf(p).map((i) => i.name).join(', ') || '-')}</td><td><button class="btn btn-sm btn-ghost" data-del-photo="${esc(p.id)}">${icon('trash-2')}</button></td></tr>`).join('')}
+      <td>${esc(Calc.issuesOf(p).map((i) => i.name).join(', ') || '-')}</td><td style="white-space:nowrap"><button class="btn btn-sm btn-soft" data-edit-photo="${esc(p.id)}" aria-label="แก้ไข / ถ่ายใหม่">${icon('pencil')}</button> <button class="btn btn-sm btn-ghost" data-del-photo="${esc(p.id)}" aria-label="ลบ">${icon('trash-2')}</button></td></tr>`).join('')}
   </tbody></table></div>` : `<div class="card">${emptyHTML('table', 'ยังไม่มีผลการตรวจ')}</div>`;
+  $$('[data-edit-photo]', body).forEach((b) => b.onclick = () => { const p = DS.data.photos.find((x) => String(x.id) === b.dataset.editPhoto); if (p) photoRecordModal(p); });
   $$('[data-del-photo]', body).forEach((b) => b.onclick = async () => {
     if (await confirmBox('ลบผลตรวจ/รูปนี้?', 'ลบ')) { await DS.remove('Photos', b.dataset.delPhoto).catch(() => { }); toast('ลบแล้ว'); App.render(); }
   });

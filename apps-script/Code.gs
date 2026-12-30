@@ -17,7 +17,8 @@ const SHEETS = {
   Trees: ['id', 'name', 'variety', 'plantDate', 'price', 'row', 'col', 'note', 'createdAt', 'updatedAt'],
   Activities: ['id', 'date', 'scope', 'treeIds', 'type', 'product', 'amountPerTree', 'unit', 'totalAmount', 'cost', 'note', 'photoId', 'photoUrl', 'createdAt', 'updatedAt'],
   Photos: ['id', 'treeId', 'date', 'fileId', 'url', 'height', 'canopy', 'greenness', 'healthScore', 'status', 'issues', 'summary', 'advice', 'source', 'metrics', 'note', 'createdAt', 'updatedAt'],
-  Reminders: ['id', 'title', 'type', 'product', 'intervalDays', 'lastDone', 'amountPerTree', 'unit', 'scope', 'treeIds', 'active', 'note', 'createdAt', 'updatedAt']
+  Reminders: ['id', 'title', 'type', 'product', 'intervalDays', 'lastDone', 'amountPerTree', 'unit', 'scope', 'treeIds', 'active', 'note', 'createdAt', 'updatedAt'],
+  Expenses: ['id', 'date', 'category', 'item', 'qty', 'unit', 'cost', 'recurring', 'note', 'createdAt', 'updatedAt']
 };
 const TEXT_COLS = ['id', 'photoId', 'date', 'plantDate', 'lastDone', 'treeIds', 'treeId', 'fileId', 'createdAt', 'updatedAt'];
 const PHOTO_ROOT_NAME = 'DurianSmart_Photos';
@@ -183,7 +184,8 @@ function readAllData() {
     trees: readSheet('Trees'),
     activities: readSheet('Activities'),
     photos: readSheet('Photos'),
-    reminders: readSheet('Reminders')
+    reminders: readSheet('Reminders'),
+    expenses: readSheet('Expenses')
   };
 }
 
@@ -280,6 +282,12 @@ function withImage(record, imageBase64) {
 function savePhoto(record, imageBase64) {
   if (!record || !record.treeId) throw new Error('ไม่มีรหัสต้นของรูปภาพ');
   if (imageBase64) {
+    // ถ่ายใหม่แทนภาพเดิม: ย้ายไฟล์รูปเก่าลงถังขยะ
+    const sh = getSheet('Photos'), row = findRowById(sh, record.id);
+    if (row > 0) {
+      const oldId = sh.getRange(row, headersOf(sh, 'Photos').indexOf('fileId') + 1).getValue();
+      if (oldId) { try { DriveApp.getFileById(oldId).setTrashed(true); } catch (e) { } }
+    }
     record.fileId = storeImage(imageBase64, getTreeFolder(record.treeId),
       record.treeId + '_' + (record.date || 'photo') + '_' + record.id + '.jpg');
     record.url = 'https://lh3.googleusercontent.com/d/' + record.fileId;
@@ -302,9 +310,12 @@ function analyzeImage(body) {
     'ข้อมูลต้น: ' + JSON.stringify(ctx.tree || {}),
     'ผลการวัดครั้งก่อน: ' + JSON.stringify(ctx.previous || 'ไม่มี'),
     'ประวัติการดูแลล่าสุด: ' + JSON.stringify(ctx.activities || []),
-    'ค่าที่ผู้ใช้วัดเอง (ถ้ามี ให้ใช้เป็นหลัก): ' + JSON.stringify(ctx.manual || {}),
-    'ภาพถ่ายนี้ถ่ายในมุมและระยะเดียวกับครั้งก่อน (ใช้ Ghost Overlay) ให้ใช้ค่าครั้งก่อนเป็นฐานในการประเมินความสูงและทรงพุ่ม',
-    'ประเมิน: ความสูงต้น (ซม.), ความกว้างทรงพุ่ม (ซม.), ความเขียวของใบ (0-100), คะแนนความสมบูรณ์ Health Score (0-100)',
+    'ค่าที่วัดจากภาพด้วยมาตราส่วนจริงในเครื่อง: ' + JSON.stringify(ctx.measured || {}),
+    'ปริมาณฝน 7 วันล่าสุด (มม.): ' + JSON.stringify(ctx.rain7dMm === undefined ? null : ctx.rain7dMm),
+    'กติกาเรื่องขนาด: ถ้า measured.method เป็น ref หรือ dist ให้ตอบ heightCm/canopyCm เท่ากับค่าที่วัดได้ (ห้ามเดาใหม่) ถ้าเป็น compare หรือ age ให้ประเมินจากภาพเทียบกับขนาดใบทุเรียน (ยาว 10–15 ซม.) และความสูงคน/สิ่งของในภาพ',
+    'กติกาเรื่องคะแนน: Health Score ประเมินจากสีใบ ความแน่นของทรงพุ่ม ใบเหลือง/ไหม้/ร่วง ยอดอ่อน และอาการที่เห็นจริงในภาพ 90-100=สมบูรณ์มาก 75-89=ดี 50-74=เฝ้าระวัง ต่ำกว่า 50=ต้องดูแลด่วน ใช้ measured.leafColorPct ประกอบ',
+    'ระบุ confidence (0-100) ของแต่ละอาการตามความชัดเจนในภาพ ถ้าไม่เห็นอาการชัดเจน ให้ issues เป็น [] อย่าเดา',
+    'ถ้าภาพไม่ใช่ต้นทุเรียน ให้ isDurian=false',
     'ตรวจหาโรคและแมลง เช่น รากเน่าโคนเน่า (ไฟทอปธอรา), ใบไหม้, ใบติด, เพลี้ยไก่แจ้, เพลี้ยไฟ, ไรแดง, หนอนเจาะลำต้น, ขาดธาตุอาหาร',
     'ให้คำแนะนำการแก้ไขเป็นภาษาไทยที่เกษตรกรเข้าใจง่าย โดยเชื่อมโยงกับประวัติการดูแล (เช่น ระยะห่างจากการใส่ปุ๋ย/ฉีดไตรโคเดอร์มาครั้งล่าสุด)',
     'ตอบกลับเป็น JSON เท่านั้น ตามรูปแบบ:',

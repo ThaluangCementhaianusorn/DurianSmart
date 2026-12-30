@@ -93,5 +93,20 @@ function generateDemoData() {
     { id: 'R-tricho', title: 'ฉีดพ่นไตรโคเดอร์มา', type: 'spray', product: 'ไตรโคเดอร์มา', intervalDays: 15, lastDone: lastT.date, amountPerTree: 50, unit: 'กรัม', scope: 'all', treeIds: '', active: true, note: 'ผสมน้ำ 20 ลิตร ฉีดโคนต้นช่วงเย็น' },
     { id: 'R-t07', title: 'ราดยารักษารากเน่า T-07', type: 'treat', product: 'ฟอสอีทิล-อะลูมิเนียม', intervalDays: 7, lastDone: addDays(start, 326), amountPerTree: 100, unit: 'ซีซี', scope: 'trees', treeIds: 'T-07', active: true, note: '' }
   );
-  return { trees, photos, activities, reminders };
+  return { trees, photos, activities, reminders, expenses: demoExpenses() };
+}
+
+/* รายจ่ายตัวอย่าง: ค่าไฟ/ค่าน้ำรายเดือน ค่าแรง ค่าน้ำมัน อุปกรณ์ */
+function demoExpenses() {
+  const out = [], d = parseDate(todayStr());
+  for (let i = 5; i >= 0; i--) {
+    const y = new Date(d.getFullYear(), d.getMonth() - i, 1).getFullYear(), m = new Date(d.getFullYear(), d.getMonth() - i, 1).getMonth();
+    const day = (n) => { const s = toDateStr(new Date(y, m, n)); return s > todayStr() ? todayStr() : s; };
+    out.push({ id: 'E-el' + i, date: day(5), category: 'electricity', item: 'ค่าไฟปั๊มน้ำ', qty: '', unit: '', cost: 420 + ((i * 37) % 90), recurring: true, note: '', createdAt: day(5) });
+    out.push({ id: 'E-wa' + i, date: day(8), category: 'water', item: 'ค่าน้ำประปา/ชลประทาน', qty: '', unit: '', cost: 150 + ((i * 23) % 60), recurring: true, note: '', createdAt: day(8) });
+    if (i % 2 === 0) out.push({ id: 'E-lb' + i, date: day(15), category: 'labor', item: 'ค่าจ้างตัดหญ้า', qty: 2, unit: 'วัน', cost: 700, recurring: false, note: '', createdAt: day(15) });
+    if (i % 3 === 1) out.push({ id: 'E-fu' + i, date: day(20), category: 'fuel', item: 'น้ำมันเครื่องตัดหญ้า', qty: 5, unit: 'ลิตร', cost: 190, recurring: false, note: '', createdAt: day(20) });
+  }
+  out.push({ id: 'E-eq1', date: addDays(todayStr(), -40), category: 'equipment', item: 'สายยางรดน้ำ 50 ม.', qty: 1, unit: 'ม้วน', cost: 850, recurring: false, note: '', createdAt: '' });
+  return out;
 }
